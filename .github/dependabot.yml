@@ -1,6 +1,8 @@
 # Dependabot keeps the pinned dependencies current (security/README.md,
 # control SEC-06). Each update arrives as a pull request, so it goes through
-# review and CI like any other change.
+# review and CI like any other change. The cooldown waits a week after a
+# release before proposing it, so a hijacked release is usually caught and
+# yanked before it reaches a PR (zizmor: dependabot-cooldown).
 version: 2
 updates:
   # pyproject.toml and the hashed lock files in requirements/ that the
@@ -9,6 +11,8 @@ updates:
     directories: ["/", "/requirements"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       python-minor-and-patch:
@@ -19,6 +23,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -28,6 +34,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     # New digests for python:3.12-slim only; moving to 3.13 is a deliberate change.
     ignore:
       - dependency-name: python

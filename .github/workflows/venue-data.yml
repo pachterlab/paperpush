@@ -9,7 +9,11 @@ name: Publish venue data
 # Runs only after CI passes on main, so the published data has been through the
 # full test suite. A commit is pushed only when a data file actually changed.
 
-on:
+# workflow_run runs with write access, which is dangerous when it acts on
+# code from a fork's pull request. Here the job runs only for a CI run
+# triggered by a push to main, and publishes only when that commit is still
+# main's tip, so it never builds untrusted code.
+on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -33,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
 
@@ -41,8 +46,8 @@ jobs:
       - name: Skip unless this is still the tip of main
         id: tip
         run: |
-          git fetch -q origin main
-          if [ "$(git rev-parse origin/main)" = "$HEAD_SHA" ]; then
+          git fetch -q "$REPO_URL" main
+          if [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "main has moved past $HEAD_SHA; skipping."

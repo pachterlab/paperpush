@@ -8,7 +8,7 @@
    pull request. That includes maintainers' own changes and Dependabot updates.
 2. **Automated checks** (required to merge):
    - `CI`: the test suite on Python 3.10–3.12, plus the generated-file sync checks.
-   - `Security`: bandit, gitleaks, and pip-audit with the lock-file install (`security.yml`).
+   - `Security`: bandit, zizmor, gitleaks, and pip-audit with the lock-file install (`security.yml`).
    - `Docs`: the Sphinx build with warnings treated as errors.
 3. **Review.** At least one maintainer other than the author approves.
    Branch protection on `main` enforces both the review and the checks.
