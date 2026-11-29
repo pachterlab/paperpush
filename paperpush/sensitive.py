@@ -904,8 +904,12 @@ def scan_paths(paths: Iterable[Path]) -> list[Finding]:
 
 # Any http(s) URL. The trailing-char class stops the match before common
 # sentence/markup punctuation; a further rstrip below trims the rest.
-_URL_RE = re.compile(r"https?://[^\s<>\"'`)\]}]+", re.IGNORECASE)
-_URL_TRAILING = ".,);:]}'\"”’>"
+# Parentheses are allowed inside (an Elsevier DOI "10.1016/0377-0427(87)90125-7",
+# a Wikipedia "Foo_(bar)" page); _trim_url drops a closing one only when it is
+# unbalanced ("(see https://x.org)").
+_URL_RE = re.compile(r"https?://[^\s<>\"'`\]}]+", re.IGNORECASE)
+_URL_TRAILING = ".,;:]}'\"”’>"
+_URL_CONTINUATION = re.compile(r"[^\s<>\"'`\]}]+")
 
 # github.com/owner/repo, for the code-availability nudge and for wording a
 # broken github link as a private/removed repo rather than a generic dead link.
@@ -967,11 +971,39 @@ def _find_urls(text: str) -> Iterator[str]:
     URL scheme cut at a line break) is not a link and is skipped.
     """
     for match in _URL_RE.finditer(text):
-        # LaTeX escapes in an \\href target ("Sinkhorn\\%27s_theorem\\#...") print without the backslash.
-        url = re.sub(r"\\([%#&_~$])", r"\1", match.group(0)).rstrip(_URL_TRAILING)
+        url = _trim_url(match.group(0))
+        if url.count("(") > url.count(")"):
+            # An open parenthesis the URL never closes: it was cut at a line
+            # break ("...0377-0427(87" + newline + ")90125-7"). Join the next
+            # line's first token when that closes it; otherwise the URL is
+            # not what the paper prints, and probing the fragment would only
+            # report a 404 the paper does not have.
+            rest = text[match.end():]
+            nxt = _URL_CONTINUATION.match(rest[1:]) if rest[:1] == "\n" else None
+            joined = _trim_url(match.group(0) + nxt.group(0)) if nxt else ""
+            if not joined or joined.count("(") != joined.count(")"):
+                continue
+            url = joined
         host = re.sub(r"(?i)^https?://", "", url).split("/")[0]
         if url and re.search(r"[A-Za-z]", host) and "." in host:
             yield url
+
+
+def _trim_url(raw: str) -> str:
+    """Strip LaTeX escapes and trailing punctuation from a matched URL.
+
+    A trailing ``)`` is dropped only while the URL has more closing than
+    opening parentheses, so "(https://x.org/a)" loses it but
+    "https://doi.org/10.1016/0377-0427(87)90125-7" and "wiki/Foo_(bar)" keep it.
+    """
+    # LaTeX escapes in an \\href target ("Sinkhorn\\%27s_theorem\\#...") print without the backslash.
+    url = re.sub(r"\\([%#&_~$])", r"\1", raw)
+    while True:
+        url = url.rstrip(_URL_TRAILING)
+        if url.endswith(")") and url.count(")") > url.count("("):
+            url = url[:-1]
+            continue
+        return url
 
 
 def _find_github_repos(text: str) -> Iterator[tuple[str, str]]:
@@ -995,7 +1027,10 @@ def _url_is_reachable(url: str, *, timeout: float = LINK_CHECK_TIMEOUT) -> bool 
     rejects HEAD, a 5xx blip) so the caller stays silent rather than crying wolf.
 
     Sends a HEAD, and retries with GET only when the server answered with a code
-    that means it dislikes HEAD. A transport-level failure (timeout, DNS,
+    that means it dislikes HEAD, or with 404/410 (some sites, Kaggle among them,
+    answer every HEAD with 404), so only a GET's 404/410 counts as broken. A
+    403 to the GET (a bot block, as Upwork sends) stays inconclusive: the link is
+    reported as unverified, never as broken. A transport-level failure (timeout, DNS,
     refused connection) ends the probe there: the host is unreachable for this
     run either way, and a second request would just double the wait.
     """
@@ -1009,6 +1044,11 @@ def _url_is_reachable(url: str, *, timeout: float = LINK_CHECK_TIMEOUT) -> bool 
                 return True
         except urllib.error.HTTPError as exc:
             if exc.code in _BROKEN_STATUS:
+                if method == "HEAD":
+                    # Some sites answer every HEAD with 404 (Kaggle does, even
+                    # for its home page) yet serve the page to a GET; only a
+                    # GET's 404/410 says the page is really missing.
+                    continue
                 return False
             if method == "HEAD" and exc.code in _HEAD_REJECTED_STATUS:
                 continue  # server rejects HEAD; try GET before giving up

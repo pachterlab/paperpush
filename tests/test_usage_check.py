@@ -224,9 +224,9 @@ def test_significant_plain_use_is_a_warning_when_the_paper_reports_tests(tmp_pat
     assert not [t for t in checks.ai_tasks if t.id == u.AI_SIGNIFICANT_ID]
 
 
-def test_significant_plain_use_is_a_suggestion_without_statistics(tmp_path):
+def test_significant_plain_use_is_a_warning_even_without_statistics(tmp_path):
     status, message, _ = _run(_md(tmp_path, "This library plays a significant role in the ecosystem."))["prose.significant"]
-    assert status == report.SUGGESTION and "role" in message
+    assert status == report.WARNING and "role" in message and "reports statistical tests" not in message
 
 
 def test_significant_unclear_uses_go_to_the_ai_check(tmp_path):

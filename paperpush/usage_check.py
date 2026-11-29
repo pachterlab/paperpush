@@ -615,9 +615,25 @@ def significant_uses(body: list[str]) -> SignificantUses:
     return out
 
 
+# That the manuscript reports a statistical test: a P value below 1, a named test or correction, a confidence
+# interval, or "statistically significant". Stricter than _STAT_CONTEXT, which only has to tie one sentence's
+# "significant" to statistics: "dataset statistics", "p = 3" (an L_p norm), and a perturbation radius
+# "ϵ p = 0.01" report no test, nor does mean ± SD alone (ICLR 2026 audit: 8 of 10 papers said to report
+# tests reported none).
+_TEST_REPORTED = re.compile(
+    r"(?<![\w\-\u03b5\u03f5\u2113\u2225|^_])(?<![\u03b5\u03f5\u2113\u2225|] )[Pp](?:[- ]?values?)?\s*[=<\u2264]\s*0?\.\d"
+    r"|(?<![\w-])[Pp][- ]values?\b|\bstatistically\s+(?:in|non-?)?significant|\bstatistical(?:ly)?\s+significance\b"
+    r"|\bsignificance\s+(?:levels?|tests?|testing|thresholds?)\b|\bsignificant\s+at\s+(?:the\s+)?(?:[Pp]\s*[<=]\s*)?0?\.\d"
+    r"|\b(?:t|z|F|paired|unpaired|sign|signed[- ]rank|rank[- ]sum|log[- ]rank|permutation|Friedman|McNemar|chi[- ]squared?|statistical|significance)[- ]tests?\b"
+    r"|\b(?:Student|Welch)'?s?\s+t\b|\bANOVA\b|\bWilcoxon\b|\bMann[-\u2013 ]Whitney\b|\bKruskal[-– ]Wallis\b|\bFisher'?s\s+exact\b|\bNemenyi\b|\bTukey'?s?\s+(?:HSD|test|post)"
+    r"|\bDunnett\b|\bBonferroni\b|\bBenjamini\b|\bfalse\s+discovery\s+rate\b|\b(?:two|one)[- ]tailed\b|\b(?:two|one)[- ]sided\s+(?:[\w'-]+\s+)?tests?\b|\bpost[- ]hoc\s+tests?\b"
+    r"|\bconfidence\s+intervals?\b|\b\d+\s?%\s*(?:CIs?|confidence)\b",
+)
+
+
 def reports_statistics(body: list[str]) -> bool:
-    """Whether the prose reports a statistical test (a P value, a named test, a threshold)."""
-    return any(_P_VALUE.search(p) or _STAT_CONTEXT.search(p) for p in body)
+    """Whether the prose reports a statistical test (a P value, a named test, a confidence interval)."""
+    return any(_TEST_REPORTED.search(p) for p in body)
 
 
 def _significant_rule(venue: Venue, values: dict[str, str]) -> Optional[bool]:
@@ -640,8 +656,10 @@ def _significant_check(venue: Venue, values: dict[str, str], unclear: list[str] 
             stats.append(has_stats)
         found = []
         if uses.plain:
-            level = WARNING if rule or has_stats else SUGGESTION
-            why = "the guidelines reserve it for statistical significance" if rule else "the manuscript reports statistical tests, so a reader may take it as one" if has_stats else "it can be read as statistical significance"
+            # Always a warning: the word is ambiguous to readers either way, and a missed one costs more
+            # than an extra flag. The reason given says whether the paper reports tests.
+            level = WARNING
+            why = "the guidelines reserve it for statistical significance" if rule else "the manuscript reports statistical tests, so a reader may take it as one" if has_stats else "a reader can take it as statistical significance, and a plainer word avoids that"
             found.append((level, f"{len(uses.plain)} use(s) of 'significant' that mean large or important, not statistically significant ({why}): {_list(uses.plain)}; {_SIGNIFICANT_ADVICE}", tuple(uses.plain[:MAX_EXAMPLES])))
         total = len(uses.statistical) + len(uses.plain) + len(uses.unclear)
         if not total:

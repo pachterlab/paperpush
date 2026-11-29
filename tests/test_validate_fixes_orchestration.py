@@ -138,6 +138,8 @@ def test_links_partly_answered_says_so(tmp_path, monkeypatch):
     # One link answered and one did not: the check ran but is incomplete.
     assert result.status == "incomplete"
     assert "1 of 2" in result.issues[0].message and result.issues[0].incomplete
+    # A 403 bot block is unverified, not "no answer": the message covers both and asks for a manual check.
+    assert "could not be verified" in result.issues[0].message and "blocked" in result.issues[0].message
 
 
 def test_links_all_answered_pass(tmp_path, monkeypatch):
