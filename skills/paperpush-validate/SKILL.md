@@ -273,10 +273,12 @@ guess failed.
 3. **Merge and report.**
 
    ```
-   paperpush validate <abs .sub> --ai-results <scratch>/validate_results.json [--colorblind] [--initial-submission]
+   paperpush validate <abs .sub> --ai-results <scratch>/validate_results.json --suggestions [--colorblind] [--initial-submission]
    ```
 
-   No `-o`: this run saves the report at its default path next to the
+   `--suggestions` lists every suggestion in the terminal (by default it
+   shows only how many there are), so they can go into a findings file
+   (step 4). No `-o`: this run saves the report at its default path next to the
    `.sub`. Check that the output ends with `Saved the report to <path>`; if
    it says it could not save there (a read-only directory), rerun with
    `-o <abs path the user can reach> --overwrite`, never the scratch
