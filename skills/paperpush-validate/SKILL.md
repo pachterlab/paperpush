@@ -53,7 +53,9 @@ tasks, you do them, and the CLI merges your verdicts into the report. No
   count, metadata, links, figure placement). Run step 1 twice with the same
   other flags, `--manuscript <abs main.tex>` and `--manuscript <abs main.pdf>`
   (separate `--ai-tasks` files; do the AI tasks once, from the PDF run, and
-  merge them there), and report every Failed and Warnings entry from both.
+  merge them there), and report every entry from both (failed, likely
+  errors, warnings, and suggestions: pass `--suggestions` to every run, or
+  the terminal shows only how many suggestions there are).
   Both runs would save to the same default path, so give the `.tex` run its
   own report next to the `.sub`, `-o <sub dir>/<sub stem>_tex_validation.pdf
   --overwrite` (it gets no merge step), and let the PDF run's merge (step 3)
@@ -136,7 +138,7 @@ guess failed.
 1. **Run the deterministic checks and export the AI tasks.**
 
    ```
-   paperpush validate <abs .sub> --ai-tasks <scratch>/validate_tasks.json --no-report
+   paperpush validate <abs .sub> --ai-tasks <scratch>/validate_tasks.json --no-report --suggestions
    ```
 
    `--no-report` here only skips the intermediate report, because step 3
