@@ -311,8 +311,12 @@ guess failed.
    heuristics as things to confirm, not as certainties. List every AI task
    with its verdict (one line each), so it is visible that none was skipped.
    If the user asked for the findings in a file or another format, include
-   the failed and warning items from **both** the deterministic report and
-   the AI verdicts there, each with its location.
+   every item the saved report lists, from **both** the deterministic report
+   and the AI verdicts, each with its location: errors, likely errors,
+   similarity findings, warnings, and every suggestion (one entry each,
+   marked as a suggestion, e.g. "Suggestion:" at the start of the issue when
+   the format has no suggestion level). The one-line count of suggestions is
+   for the chat summary only; the file lists them all.
 
 ## Rules
 
