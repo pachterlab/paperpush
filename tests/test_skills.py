@@ -49,6 +49,16 @@ def test_plugin_manifests_point_at_skills_dir():
         assert data["skills"] == "./skills/"
 
 
+def test_plugin_manifest_versions_match_package():
+    # The plugins only update when their version changes, so it must follow
+    # each PyPI release. `python scripts/sync_version.py` fixes a mismatch.
+    from paperpush import __version__
+
+    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+        data = json.loads((REPO_ROOT / manifest).read_text(encoding="utf-8"))
+        assert data["version"] == __version__, f"{manifest} is {data['version']}, paperpush is {__version__}; run python scripts/sync_version.py"
+
+
 def test_contributor_skills_exist():
     assert skills.CONTRIBUTOR_SKILLS <= set(SKILL_NAMES)
 

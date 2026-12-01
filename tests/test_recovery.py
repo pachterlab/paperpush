@@ -262,7 +262,6 @@ def test_human_handler_aborts_without_a_terminal():
 
 def test_frame_locators_and_content_frame_stay_guarded(browser):
     context = browser.new_context()
-    context.set_default_timeout(300)
     page = context.new_page()
     page.set_content('<iframe name="content" srcdoc="<button>Inside</button>"></iframe>')
     page.frame_locator('iframe[name="content"]').get_by_role("button", name="Inside").wait_for()
@@ -272,7 +271,7 @@ def test_frame_locators_and_content_frame_stay_guarded(browser):
     via_content = guarded.locator('iframe[name="content"]').content_frame.get_by_role("button", name="Missing")
     assert isinstance(via_content, GuardedLocator)
     with pytest.raises(PWTimeout):
-        via_content.click()
+        via_content.click(timeout=300)
     assert handler.failures[0].target == "locator('iframe[name=\"content\"]').content_frame.get_by_role('button', name='Missing')"
     context.close()
 

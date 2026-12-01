@@ -14,8 +14,9 @@ the papers into a cache, runs validate on each with the network checks turned of
 
 It exits 1 when there are more false alarms than ``--max-false-alarms`` (default 0)
 or more misses than ``--max-misses`` (default 0), so CI fails when a change brings
-back a false alarm fixed earlier or loses a finding. Suggestions, unchecked notes,
-and the AI checks are not scored.
+back a false alarm fixed earlier or loses a finding. A rule with ``"level": "suggestion"``
+also tracks a specific advisory finding. Other suggestions, unchecked notes, and AI
+checks are excluded.
 
     python scripts/validate_benchmark.py                      # every benchmark file
     python scripts/validate_benchmark.py tests/validate_benchmark/arxiv_cs_ai.json -v
@@ -58,20 +59,23 @@ SCORED_LEVELS = {"error", "likely_error", "warning"}
 USER_AGENT = "paperpush-validate-benchmark (https://github.com/pachterlab/paperpush)"
 
 
-def _download(url: str, dest: Path) -> Path:
-    if dest.exists() and dest.stat().st_size > 0:
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
+def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 -- fixed https URLs
-                data = response.read()
-            break
+                return response.read()
         except OSError:
             if attempt == 2:
                 raise
             time.sleep(5 * (attempt + 1))
+
+
+def _download(url: str, dest: Path) -> Path:
+    if dest.exists() and dest.stat().st_size > 0:
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    data = _fetch(url)
     if not data.startswith(b"%PDF"):
         raise RuntimeError(f"{url} did not return a PDF")
     tmp = dest.with_suffix(".part")
@@ -95,9 +99,7 @@ def _europepmc_docx(paper: dict, cache: Path) -> Path:
     xml = cache / f"{ppr}.xml"
     if not xml.exists():
         cache.mkdir(parents=True, exist_ok=True)
-        request = urllib.request.Request(f"https://www.ebi.ac.uk/europepmc/webservices/rest/{ppr}/fullTextXML", headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 -- fixed https URL
-            data = response.read()
+        data = _fetch(f"https://www.ebi.ac.uk/europepmc/webservices/rest/{ppr}/fullTextXML")
         if b"<article" not in data[:2000]:
             raise RuntimeError(f"Europe PMC returned no full text for {ppr}")
         xml.write_bytes(data)
@@ -117,7 +119,7 @@ def _id(paper: dict) -> str:
 def _validate(manuscript: Path, venue: str, timeout: int) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "report.json"
-        cmd = [sys.executable, "-m", "paperpush.cli", "validate", "--venue", venue, "--manuscript", str(manuscript), "--no-report", "--json", str(out), "--hide-suggestions"]
+        cmd = [sys.executable, "-m", "paperpush.cli", "validate", "--venue", venue, "--manuscript", str(manuscript), "--no-report", "--json", str(out), "--disable-network-checks"]
         cmd += [f"--disable-{check}" for check in NETWORK_CHECKS]
         env = dict(os.environ, PAPERPUSH_VENUE_DATA=os.environ.get("PAPERPUSH_VENUE_DATA", "bundled"))
         subprocess.run(cmd, cwd=tmp, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=timeout, check=False)
@@ -126,30 +128,38 @@ def _validate(manuscript: Path, venue: str, timeout: int) -> dict:
         return json.loads(out.read_text("utf-8"))
 
 
-def _reported(report: dict) -> list[tuple[str, str]]:
-    """``(check id, message)`` for each scored issue in a validate JSON report."""
+def _reported(report: dict, expected: list[dict]) -> list[tuple[str, str, str]]:
+    """``(check id, level, message)`` for each scored issue in a validate JSON report."""
     out = []
     for check in report.get("checks", []):
         if check["id"].startswith("ai."):
             continue
         for issue in check.get("issues", []):
-            if issue.get("level") in SCORED_LEVELS and not issue.get("unchecked"):
-                out.append((check["id"], issue["message"]))
+            if issue.get("unchecked"):
+                continue
+            finding = (check["id"], issue["level"], issue["message"])
+            if issue["level"] in SCORED_LEVELS or (
+                issue["level"] == "suggestion" and any(_matches(rule, *finding) for rule in expected)
+            ):
+                out.append(finding)
     return out
 
 
-def _matches(rule: dict, check: str, message: str) -> bool:
-    return check == rule["check"] and all(part in message for part in ([rule["contains"]] if isinstance(rule.get("contains"), str) else rule.get("contains", [])))
+def _matches(rule: dict, check: str, level: str, message: str) -> bool:
+    if check != rule["check"] or (level == "suggestion") != (rule.get("level") == "suggestion"):
+        return False
+    contains = rule.get("contains", [])
+    return all(part in message for part in ([contains] if isinstance(contains, str) else contains))
 
 
 def score(paper: dict, report: dict) -> dict:
-    reported = _reported(report)
     expected = paper.get("expected", [])
+    reported = _reported(report, expected)
     # Known borderline findings (a variant spelling codespell lists): neither a hit nor a false alarm.
     tolerated = paper.get("tolerated", [])
-    unmatched = [(c, m) for c, m in reported if not any(_matches(r, c, m) for r in expected)]
-    false_alarms = [f"{c}: {m}" for c, m in unmatched if not any(_matches(r, c, m) for r in tolerated)]
-    misses = [f"{r['check']}: {r.get('contains', '')}" for r in expected if not any(_matches(r, c, m) for c, m in reported)]
+    unmatched = [finding for finding in reported if not any(_matches(rule, *finding) for rule in expected)]
+    false_alarms = [f"{c}: {m}" for c, level, m in unmatched if not any(_matches(rule, c, level, m) for rule in tolerated)]
+    misses = [f"{rule['check']}: {rule.get('contains', '')}" for rule in expected if not any(_matches(rule, *finding) for finding in reported)]
     return {"paper": _id(paper), "reported": len(reported), "tolerated": len(unmatched) - len(false_alarms), "false_alarms": false_alarms, "misses": misses}
 
 

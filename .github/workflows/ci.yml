@@ -41,6 +41,9 @@ jobs:
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
 
+      - name: Check the plugin manifests' version matches paperpush.__version__
+        run: python scripts/sync_version.py --check
+
       - name: Check README venues table is in sync with the venue databases
         run: python scripts/gen_readme_venues.py --check
 

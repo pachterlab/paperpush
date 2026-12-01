@@ -59,6 +59,8 @@ class Variant:
     submit_new_link: str = "Submit a new manuscript"
     # NMI has two validation tabs before its final, author-only submission button.
     validate_before_review: bool = False
+    explicit_authorship_confirmation: bool = False
+    pdf_review_enables_checkbox: bool = False
 
     @property
     def venue(self):
@@ -204,6 +206,8 @@ SEL_ABSTRACT = "textarea[name='abstract']"
 # take the number of *additional* contributors via ``more_contrib_cnt`` +
 # "More Authors" (``author_count_mode == "additional"``).
 SEL_AUTHORSHIP_IND = "input[name='authorship_ind']"
+SEL_SUBMITTER_CORR = "#submitter_ind_yes"
+SEL_PDF_APPROVAL = "input[name^='approve_file_']"
 SEL_NUM_AUTHORS = "input[name='num_authors']"
 SEL_NUM_AUTH_BUTTON = "input[name='num_auth_button']"
 SEL_MORE_CONTRIB_CNT = "input[name='more_contrib_cnt']"
@@ -763,6 +767,21 @@ def _fill_author_fields(page, author: dict, prefix: str) -> None:
     _try(lambda: _fill_if_empty(page, f"input[name='{prefix}last_nm']", last), f"{prefix}last_nm")
     _try(lambda: _fill_if_empty(page, f"input[name='{prefix}email']", author.get("email", "")), f"{prefix}email")
     _try(lambda: _fill_if_empty(page, f"input[name='{prefix}org']", author.get("institution", "")), f"{prefix}org")
+    for key, suffix in (
+        ("middle_name", "middle_nm"),
+        ("secondary_email", "secondary_email"),
+        ("department", "dept"),
+        ("address_1", "addr1"),
+        ("address_2", "addr2"),
+        ("city", "city"),
+        ("state", "state"),
+        ("postal_code", "zip"),
+        ("professional_title", "job_title"),
+        ("url", "url"),
+        *((f"professional_keyword_{i}", f"pkw_{i}") for i in range(1, 5)),
+    ):
+        if author.get(key):
+            _try(lambda s=suffix, v=author[key]: _fill_if_empty(page, f"input[name='{prefix}{s}']", v), f"{prefix}{suffix}")
     if author.get("country"):
         _try(lambda: page.locator(f"select[name='{prefix}country']").select_option(label=_country_label(author["country"])), f"{prefix}country {author['country']!r}")
 
@@ -1024,15 +1043,8 @@ def _select_subjects(page, subject_value: str, settle_ms: int = 3000) -> None:
         _select_one_subject(page, path, settle_ms=settle_ms)
 
 
-def _enter_declarations(page, values: dict, cfg: Variant = _DEFAULT) -> None:
-    """Fill the author-declarations tab(s) from the ``.sub``.
-
-    Competing interests, prior/concurrent publication, peer-review anonymization,
-    comments to the editor; ticks the Research Square (DFA) box and declines In
-    Review, plus the open-access and external-consultation controls where the
-    variant offers them. Every control is best-effort.
-    """
-    step("Declarations step")
+def _enter_common_declarations(page, values: dict) -> None:
+    """Fill competing interests, prior publication, review preferences, and comments."""
     # Competing interests (required). 'yes' selects the interests-declared radio
     # and types the statement paragraph; anything else declares none.
     if _is_yes(values.get("competing_interests", "")):
@@ -1064,6 +1076,11 @@ def _enter_declarations(page, values: dict, cfg: Variant = _DEFAULT) -> None:
     comments = values.get("comments_to_editor", "").strip()
     if comments:
         _try(lambda: page.locator(SEL_MS_COMMENT).fill(comments), "comments to the editor")
+
+
+def _enter_declarations(page, values: dict, cfg: Variant = _DEFAULT) -> None:
+    step("Declarations step")
+    _enter_common_declarations(page, values)
 
     # Open-access opt-in: tick the box (offered only by some venues).
     if cfg.has_open_access:
@@ -1109,7 +1126,7 @@ def _advance_to_subjects(page, values: dict, cfg: Variant = _DEFAULT) -> None:
     # Manuscript-type splash: pick the type named in the ``.sub`` (left at eJP's
     # default when blank, as for the monthly category check).
     step("Manuscript-type step")
-    _select_manuscript_type(page, values.get("manuscript_type", ""))
+    _select_manuscript_type(page, values.get("manuscript_type") or values.get("article_type", ""))
     _click_button(page, BTN_CONTINUE)
 
     # Upload step: manuscript as the Article File, optional cover letter, then any
@@ -1174,7 +1191,12 @@ def _advance_to_subjects(page, values: dict, cfg: Variant = _DEFAULT) -> None:
     # Authors step: confirm authorship, set the author count, redraw the form,
     # then fill every author (corresponding sub-form plus each additional pane).
     step("Authors step: author count")
-    _try(lambda: page.locator(SEL_AUTHORSHIP_IND).check(), "authorship confirmation")
+    if cfg.explicit_authorship_confirmation:
+        if not _is_yes(values.get("authorship_confirmation", "")):
+            raise ValueError("Authorship confirmation must be yes before continuing.")
+        page.locator(SEL_AUTHORSHIP_IND).check()
+    else:
+        _try(lambda: page.locator(SEL_AUTHORSHIP_IND).check(), "authorship confirmation")
     if cfg.author_count_mode == "additional":
         # These venues show four author panes by default and only ask for more
         # when the paper has more than four authors: type the number of
@@ -1204,6 +1226,8 @@ def _advance_to_subjects(page, values: dict, cfg: Variant = _DEFAULT) -> None:
     if not are_you_corr:
         _check_radio(page, SEL_SUBMITTER_NOT_CORR, "submitter is not the corresponding author")
     else:
+        if cfg.explicit_authorship_confirmation:
+            page.locator(SEL_SUBMITTER_CORR).check()
         gender = values.get("corresponding_gender", "").strip()
         if gender:
             _try(
@@ -1250,15 +1274,26 @@ def _advance_to_submission_review(page, cfg: Variant = _DEFAULT) -> None:
     _wait_for_pdf_conversion(page, cfg)
     links = page.get_by_role("link", name="Validate PDF", exact=True)
     links.first.wait_for(state="visible", timeout=30000)
-    for i in range(links.count()):
-        with page.expect_popup() as opened:
-            links.nth(i).click()
-        popup = opened.value
-        popup.wait_for_load_state("domcontentloaded")
-        popup.close()
-    boxes = page.locator("input[name^='approve_file_']")
-    for i in range(boxes.count()):
-        boxes.nth(i).check()
+    boxes = page.locator(SEL_PDF_APPROVAL)
+    if cfg.pdf_review_enables_checkbox:
+        if links.count() != boxes.count():
+            raise ValueError("The PDF validation links and approval checkboxes do not match.")
+        for link, box in zip(links.all(), boxes.all()):
+            existing = set(page.context.pages)
+            link.click()
+            box.check()
+            for popup in page.context.pages:
+                if popup not in existing:
+                    popup.close()
+    else:
+        for i in range(links.count()):
+            with page.expect_popup() as opened:
+                links.nth(i).click()
+            popup = opened.value
+            popup.wait_for_load_state("domcontentloaded")
+            popup.close()
+        for i in range(boxes.count()):
+            boxes.nth(i).check()
     _click_button(page, BTN_SAVE_CONTINUE)
     step("Validation: manuscript details")
     page.get_by_text("No errors found.", exact=True).wait_for(state="visible")
@@ -1330,11 +1365,11 @@ def submit_nature(
 
         logger.debug("Reached subject category page")
         step("Subjects step")
-        _select_subjects(page, values.get("subject_level", ""))
+        venue.enter_subjects(page, values)
         step("Subjects step: save and continue")
         _click_button(page, BTN_SAVE_CONTINUE)
 
-        _enter_declarations(page, values, cfg)
+        venue.enter_declarations(page, values)
         _click_button(page, BTN_SAVE_CONTINUE)
 
         if cfg.validate_before_review:
@@ -1515,6 +1550,12 @@ class EJPVenue(Venue):
     logged_in_names = LOGOUT_LINK_NAMES
     #: submit_nature guards its page, so a failed action can be recovered.
     supports_recovery = True
+
+    def enter_subjects(self, page, values: dict) -> None:
+        _select_subjects(page, values.get("subject_level", ""))
+
+    def enter_declarations(self, page, values: dict) -> None:
+        _enter_declarations(page, values, self.variant)
 
     def submit(
         self,

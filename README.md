@@ -225,7 +225,7 @@ See the YouTube tutorial [PaperPush Tutorial](https://youtu.be/ChCYoud0uBk)
 | [Nature Biomedical Engineering](https://www.nature.com/natbiomedeng) | `nature_biomedical_engineering` | ✅ | ✅ |
 | [Nature Biotechnology](https://www.nature.com/nbt) | `nature_biotech` | ✅ | ✅ |
 | [Nature Cell Biology](https://www.nature.com/ncb) | `nature_cell_biology` | ✅ |  |
-| [Nature Communications](https://www.nature.com/ncomms) | `nature_communications` | ✅ |  |
+| [Nature Communications](https://www.nature.com/ncomms) | `nature_communications` | ✅ | ✅ |
 | [Nature Computational Science](https://www.nature.com/natcomputsci) | `nature_computational_science` | ✅ |  |
 | [Nature Genetics](https://www.nature.com/ng) | `nature_genetics` | ✅ |  |
 | [Nature Machine Intelligence](https://www.nature.com/natmachintell) | `nature_machine_intelligence` | ✅ | ✅ |

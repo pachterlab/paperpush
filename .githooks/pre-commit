@@ -186,6 +186,24 @@ if git diff --cached --name-only --diff-filter=ACM -z \
 fi
 
 # ---------------------------------------------------------------------------
+# Keep the plugin manifests' version (and the docs' fallback) equal to
+# paperpush.__version__, so a release bumps the Claude Code / Codex plugins
+# along with PyPI and installed plugins pick up the new skills.
+# ---------------------------------------------------------------------------
+if git diff --cached --name-only --diff-filter=ACMR -z \
+    | tr '\0' '\n' | grep -qE '^(paperpush/__init__\.py|\.claude-plugin/plugin\.json|\.codex-plugin/plugin\.json|docs/conf\.py)$'; then
+    if python scripts/sync_version.py; then
+        if ! git diff --quiet -- .claude-plugin/plugin.json .codex-plugin/plugin.json docs/conf.py; then
+            git add .claude-plugin/plugin.json .codex-plugin/plugin.json docs/conf.py
+            echo "pre-commit: synced the plugin/docs version to paperpush.__version__ and re-staged them."
+        fi
+    else
+        echo "pre-commit: failed to sync the plugin/docs version." >&2
+        status=1
+    fi
+fi
+
+# ---------------------------------------------------------------------------
 # Keep the packaged copies of AGENTS.md and skills/ in sync with the root files.
 # The root copies are canonical (agent tooling looks for them there); the copies
 # under paperpush/_docs/ and paperpush/_skills/ are what ship in the wheel and

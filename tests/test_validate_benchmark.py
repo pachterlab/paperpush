@@ -39,6 +39,7 @@ def test_benchmark_files_are_well_formed(path):
             assert rule["check"] in CHECK_IDS, rule["check"]
             assert rule["check"] not in V.NETWORK_CHECKS, f"{rule['check']} is turned off in the benchmark"
             assert rule.get("contains") and rule.get("why"), rule
+            assert rule.get("level") in {None, "suggestion"}, rule
 
 
 def test_scoring_counts_false_alarms_and_misses():
@@ -55,6 +56,21 @@ def test_scoring_counts_false_alarms_and_misses():
     assert result["reported"] == 2
     assert result["false_alarms"] == ["prose.spelling: 'singl'"]
     assert result["misses"] == ["prose.acronyms: [\"'LLM'\", 'never']"]
+
+
+def test_scoring_tracks_only_suggestions_explicitly_expected():
+    paper = {"arxiv": "x", "expected": [{"check": "citations.table", "contains": "Table 4", "level": "suggestion"}]}
+    expected_issue = {"level": "suggestion", "message": "Table 4 is cited before Table 3"}
+    unrelated_issue = {"level": "suggestion", "message": "Table 2 is cited before Table 1"}
+    report = {"checks": [{"id": "citations.table", "issues": [expected_issue, unrelated_issue]}]}
+    result = V.score(paper, report)
+    assert result["reported"] == 1
+    assert result["false_alarms"] == result["misses"] == []
+
+    expected_issue["level"] = "warning"
+    result = V.score(paper, report)
+    assert result["false_alarms"] == ["citations.table: Table 4 is cited before Table 3"]
+    assert result["misses"] == ["citations.table: Table 4"]
 
 
 @pytest.mark.skipif(os.environ.get("PAPERPUSH_RUN_BENCHMARK") != "1", reason="downloads papers; set PAPERPUSH_RUN_BENCHMARK=1")

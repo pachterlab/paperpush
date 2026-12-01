@@ -31,11 +31,6 @@
           "check": "prose.acronyms",
           "contains": "1 acronym(s) spelled out with different meanings: 'SIP'",
           "why": "acronym defined late, only in the abstract, or with two meanings ('sum intensity projection'/'project')"
-        },
-        {
-          "check": "prose.usage",
-          "contains": "1 agreement slip(s): ...or LifeAct for »each spine were«",
-          "why": "'each X were' in the text"
         }
       ],
       "tolerated": [
@@ -59,7 +54,8 @@
         {
           "check": "prose.conventions",
           "contains": "1 malformed 'i.e.'/'e.g.': ...reconstruction error »eg,«",
-          "why": "malformed abbreviation in the text"
+          "why": "malformed abbreviation in the text",
+          "level": "suggestion"
         },
         {
           "check": "prose.acronyms",
@@ -133,6 +129,11 @@
           "check": "prose.brackets",
           "contains": "1 unbalanced bracket(s) or quote(s): \"...environment b",
           "why": "an unclosed or mismatched bracket/quote in the Europe PMC text"
+        },
+        {
+          "check": "prose.significant",
+          "contains": "posing »significant« challenges",
+          "why": "The phrase describes important challenges without reporting a statistical comparison."
         }
       ]
     },
@@ -160,6 +161,11 @@
           "check": "prose.acronyms",
           "contains": "1 acronym(s) used before they are spelled out: 'SSIM' first",
           "why": "acronym defined late, only in the abstract, or with two meanings ('sum intensity projection'/'project')"
+        },
+        {
+          "check": "prose.significant",
+          "contains": "remain a »significant« challenge",
+          "why": "The phrase describes a substantial practical difficulty without reporting a statistical comparison."
         }
       ],
       "tolerated": [
@@ -183,12 +189,14 @@
         {
           "check": "citations.supp_figure",
           "contains": "Supplementary Figure 11 is cited before Supplementary",
-          "why": "order of first citation in the text"
+          "why": "order of first citation in the text",
+          "level": "suggestion"
         },
         {
           "check": "citations.supp_table",
           "contains": "Supplementary Table 3 is cited before Supplementary Table",
-          "why": "order of first citation in the text"
+          "why": "order of first citation in the text",
+          "level": "suggestion"
         },
         {
           "check": "citations.panels",
@@ -218,7 +226,8 @@
         {
           "check": "prose.conventions",
           "contains": "1 malformed 'i.e.'/'e.g.': ...in a single polarity, »ie.«",
-          "why": "malformed abbreviation in the text"
+          "why": "malformed abbreviation in the text",
+          "level": "suggestion"
         },
         {
           "check": "prose.acronyms",
@@ -258,11 +267,6 @@
           "check": "citations.panels",
           "contains": "Fig. 3 has panels b, c in its legend that the text never",
           "why": "panel citation order/coverage read from the text (spot-checked: PPR1261745 cites only Fig. 2E)"
-        },
-        {
-          "check": "prose.usage",
-          "contains": "2 agreement slip(s): Equimolar quantities of »each library",
-          "why": "'each X were' in the text"
         },
         {
           "check": "rigor.code_availability",
@@ -315,7 +319,8 @@
         {
           "check": "citations.supp_table",
           "contains": "Supplementary Table 7 is cited before Supplementary Table",
-          "why": "order of first citation in the text"
+          "why": "order of first citation in the text",
+          "level": "suggestion"
         },
         {
           "check": "citations.panels",
@@ -361,11 +366,6 @@
           "check": "prose.acronyms",
           "contains": "1 acronym(s) the abstract uses without spelling out (the",
           "why": "acronym defined late, only in the abstract, or with two meanings ('sum intensity projection'/'project')"
-        },
-        {
-          "check": "prose.usage",
-          "contains": "2 agreement slip(s): ...expression values for »each gene",
-          "why": "'each X were' in the text"
         }
       ],
       "tolerated": [

@@ -367,7 +367,7 @@ find venues that fit your manuscript's topic.
      - Journal
      - https://www.nature.com/ncomms
      - ✅
-     -
+     - ✅
    * - ``nature_computational_science``
      - Nature Computational Science
      - computer science

@@ -97,6 +97,7 @@ PLATFORMS = {
     "bioinformatics": "ScholarOne Manuscripts",
     "nature": "eJournalPress",
     "nature_biotech": "eJournalPress",
+    "nature_communications": "eJournalPress",
     "nature_methods": "eJournalPress",
     "nature_machine_intelligence": "eJournalPress",
     "nature_biomedical_engineering": "eJournalPress",

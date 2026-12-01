@@ -74,6 +74,46 @@ MANUSCRIPT_FILES = "tests/manuscript_files"
 # File-typed database fields whose value(s) name input files a sample references.
 _FILE_FIELD_TYPES = frozenset({"file", "filelist"})
 
+
+def _nature_communications_manuscript(files, ext: str) -> Path:
+    from conftest import _build_pdf
+
+    target = files.root / f"nature_communications_manuscript{ext}"
+    target.write_bytes(
+        _build_pdf(
+            title="PAPERPUSH TEST - DO NOT REVIEW",
+            body_lines=[
+                "PAPERPUSH TEST - DO NOT REVIEW",
+                "Alex Example* and Jordan Example",
+                "Example University, Pasadena, California, United States",
+                "*Corresponding author: alex@example.com",
+                "Abstract",
+                "This fictional manuscript tests the paperpush submission wizard.",
+                "It contains no research and is intended only for software testing.",
+                "Introduction",
+                "This document is a fictional submission fixture.",
+                "Results",
+                "Figure 1 shows a synthetic test image.",
+                "Discussion",
+                "The image demonstrates the upload step.",
+                "Methods",
+                "All materials and author details were generated for this test.",
+                "Author Contributions",
+                "Both fictional authors are included to exercise the author form.",
+                "Competing Interests",
+                "The authors declare no competing interests.",
+                "Data Availability",
+                "This software test generated no research data.",
+                "Funding",
+                "This test received no funding.",
+                "Figure Legends",
+                "Figure 1. Synthetic test image.",
+            ],
+        )
+    )
+    return target
+
+
 # The manuscript-bundle assets every venue points at are built from the shared
 # conftest.SampleFiles factory (the "master" builders). This maps a referenced
 # file's stem (its name without extension) to the factory call that writes it;
@@ -84,6 +124,8 @@ _FILE_FIELD_TYPES = frozenset({"file", "filelist"})
 # entry here.
 _ASSET_BUILDERS = {
     "manuscript": lambda f, ext: f.manuscript(ext, name="manuscript"),
+    "nature_communications_manuscript": _nature_communications_manuscript,
+    "nature_communications_cover_letter": lambda f, ext: f.cover_letter(ext, name="nature_communications_cover_letter", title="PAPERPUSH TEST - DO NOT REVIEW", authors=("Alex Example", "Jordan Example")),
     "supplement": lambda f, ext: f.supplement(ext, name="supplement"),
     "cover_letter": lambda f, ext: f.cover_letter(ext, name="cover_letter"),
     "declaration_of_interest": lambda f, ext: f.supplement(ext, name="declaration_of_interest"),

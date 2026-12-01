@@ -5424,5 +5424,365 @@
         "autofill": "never"
       }
     ]
+  },
+  "nature_communications": {
+    "submission_url": "https://mts-ncomms.nature.com/cgi-bin/main.plex",
+    "file_type_options": [
+      "Author Cover Letter",
+      "Article File",
+      "Figure",
+      "Table",
+      "Supplementary Dataset",
+      "Supplementary Info",
+      "Video",
+      "Related Manuscript File",
+      "LaTeX Supplementary File"
+    ],
+    "max_upload_mb": 150,
+    "fields": [
+      {
+        "id": "article_type",
+        "label": "Article type",
+        "type": "choice",
+        "required": true,
+        "section": "type",
+        "help": "Choose the manuscript type shown on the opening page of the journal portal.",
+        "options": [
+          "Article",
+          "Review Article",
+          "Comment",
+          "Perspective",
+          "Matters Arising",
+          "Registered Report",
+          "Withdrawn Registration"
+        ],
+        "default": "Article",
+        "autofill": "classify"
+      },
+      {
+        "id": "manuscript_file",
+        "label": "Manuscript file",
+        "type": "file",
+        "required": true,
+        "help": "Path to the manuscript, uploaded as the 'Article File' on the eJournalPress upload step.",
+        "accept": [
+          ".pdf",
+          ".docx",
+          ".doc",
+          ".tex"
+        ],
+        "max_file_size_mb": 30,
+        "autofill": "filemap"
+      },
+      {
+        "id": "cover_letter",
+        "label": "Cover letter",
+        "type": "file",
+        "required": true,
+        "help": "Path to the file uploaded as Author Cover Letter.",
+        "accept": [
+          ".pdf",
+          ".docx",
+          ".doc",
+          ".txt"
+        ],
+        "autofill": "filemap"
+      },
+      {
+        "id": "figure_files",
+        "label": "Figure files",
+        "type": "filelist",
+        "required": false,
+        "help": "One figure file per line as path | title | color. Title and color are optional. Color, when offered by the portal, is color or bw.",
+        "autofill": "filemap"
+      },
+      {
+        "id": "table_files",
+        "label": "Table files",
+        "type": "filelist",
+        "required": false,
+        "help": "One table file per line as path | title. Title is optional.",
+        "autofill": "filemap"
+      },
+      {
+        "id": "supplementary_files",
+        "label": "Supplementary information files",
+        "type": "filelist",
+        "required": false,
+        "help": "One file per line as path | title | description. Title and description are optional. Uploaded as Supplementary Info.",
+        "max_file_size_mb": 30,
+        "autofill": "filemap"
+      },
+      {
+        "id": "additional_files",
+        "label": "Other files",
+        "type": "filelist",
+        "required": false,
+        "help": "One file per line as path | type | title | description. Choose a file type from the listed options. Title and description are used when the portal offers those controls.",
+        "type_options": [
+          "Supplementary Dataset",
+          "Video",
+          "Related Manuscript File",
+          "LaTeX Supplementary File"
+        ],
+        "autofill": "filemap"
+      },
+      {
+        "id": "code_availability",
+        "label": "Code availability statement",
+        "type": "textarea",
+        "required": false,
+        "help": "If code is central to the work, describe how it will be shared for review and publication. Leave blank if no central code was developed. The runner declines the optional Code Ocean and Figshare services.",
+        "character_count": 4000,
+        "autofill": "extract"
+      },
+      {
+        "id": "title",
+        "label": "Manuscript title",
+        "type": "text",
+        "required": true,
+        "help": "The full title of the manuscript, typed into the eJournalPress title box.",
+        "autofill": "extract"
+      },
+      {
+        "id": "abstract",
+        "label": "Abstract",
+        "type": "textarea",
+        "required": true,
+        "help": "Plain-text abstract, typed into the eJournalPress abstract box.",
+        "autofill": "extract"
+      },
+      {
+        "id": "authorship_confirmation",
+        "label": "Authorship confirmation",
+        "type": "boolean",
+        "required": true,
+        "section": "attestations",
+        "help": "Confirm that the corresponding author has read the Nature journal policies on author responsibilities and submits the manuscript in accordance with those policies.",
+        "autofill": "never",
+        "confirm": true
+      },
+      {
+        "id": "are_you_corresponding",
+        "label": "Are you the corresponding author?",
+        "type": "boolean",
+        "required": true,
+        "help": "Whether you (the submitting account holder) are the corresponding author. Answer yes or no.",
+        "autofill": "never"
+      },
+      {
+        "id": "corresponding_gender",
+        "label": "Gender of corresponding author",
+        "type": "choice",
+        "required": false,
+        "help": "Required when you are the corresponding author. Choose one of the listed options.",
+        "options": [
+          "Man",
+          "Woman",
+          "Non-binary or gender diverse",
+          "Prefer not to disclose"
+        ],
+        "autofill": "never",
+        "required_if": "are_you_corresponding"
+      },
+      {
+        "id": "authors",
+        "label": "Authors",
+        "type": "authorlist",
+        "required": true,
+        "help": "One line per author as title | first name | last name | email | institution | country/region | city | corresponding (yes/no). Then append middle name | secondary email | department | address line 1 | address line 2 | state/province | postal code. Every author needs a postal code. The corresponding author needs a title and each contributing author needs address line 1. For a contributing author, you can also append professional title | URL | keyword 1 | keyword 2 | keyword 3 | keyword 4. Keep a blank column for any omitted value preceding one you supply. The portal uses the submitting account profile when you submit as the corresponding author.",
+        "fields": [
+          "title?",
+          "first_name",
+          "last_name",
+          "email",
+          "institution",
+          "country",
+          "city?",
+          "corresponding",
+          "middle_name?",
+          "secondary_email?",
+          "department?",
+          "address_1?",
+          "address_2?",
+          "state?",
+          "postal_code",
+          "professional_title?",
+          "url?",
+          "professional_keyword_1?",
+          "professional_keyword_2?",
+          "professional_keyword_3?",
+          "professional_keyword_4?"
+        ],
+        "autofill": "extract"
+      },
+      {
+        "id": "subject_level",
+        "label": "Subject categories",
+        "type": "textarea",
+        "required": true,
+        "help": "Nature subject classification, chosen from the dependent menus on the eJournalPress subjects step. The category tree is not a fixed depth: every branch has a level 1 and level 2, and some continue deeper, to as many as six levels. Format each category as its level names joined by ' | ' (subject_level_1 | subject_level_2 | ...), giving as many levels as the chosen branch offers; level 1 and level 2 are required and the deeper levels are optional. Provide between two and five categories in total, each on its own line. Each part must match a category name exactly. List the valid values from the command line with python -m paperpush.venues.nature: run it with no arguments for the level-1 categories, then add the chosen names one at a time (a quoted level-1 name for its level-2 categories, a quoted level-1 and level-2 pair for its level-3 categories, a level-1/level-2/level-3 triple for its level-4 categories) to drill deeper. Example: python -m paperpush.venues.nature 'Biological sciences | Biochemistry | Proteomics'.",
+        "autofill": "extract"
+      },
+      {
+        "id": "collection",
+        "label": "Collection",
+        "type": "text",
+        "section": "metadata",
+        "help": "Optional. Enter the exact current collection name from the portal.",
+        "autofill": "never"
+      },
+      {
+        "id": "research_square_dashboard",
+        "label": "Research Square author dashboard",
+        "type": "boolean",
+        "required": true,
+        "section": "attestations",
+        "help": "Confirm that your manuscript and associated personal data will be shared with Research Square to provide the author dashboard.",
+        "autofill": "never",
+        "confirm": true
+      },
+      {
+        "id": "competing_interests",
+        "label": "Competing interests",
+        "type": "boolean",
+        "required": true,
+        "help": "Nature Portfolio requires every submission to declare competing financial and/or non-financial interests. Answer 'no' if the authors have no competing interests, or 'yes' if they do (in which case list them in 'competing_interests_statement' and in a paragraph at the end of the manuscript).",
+        "autofill": "classify"
+      },
+      {
+        "id": "competing_interests_statement",
+        "label": "Competing interests statement",
+        "type": "textarea",
+        "required": false,
+        "help": "Optional. Used only when 'competing_interests' is 'yes': the paragraph describing the competing interests, typed into the eJournalPress statement box.",
+        "autofill": "extract",
+        "required_if": "competing_interests"
+      },
+      {
+        "id": "clinical_trial",
+        "label": "Is this a clinical trial?",
+        "type": "boolean",
+        "required": true,
+        "section": "declarations",
+        "help": "Answer yes or no. The portal requires clinical trial registration information and supporting documents where applicable.",
+        "autofill": "never"
+      },
+      {
+        "id": "dual_publication",
+        "label": "Published or under consideration elsewhere",
+        "type": "boolean",
+        "required": true,
+        "help": "Answer yes if any results, data, or figures have been published or are under consideration elsewhere, and explain in dual_publication_statement. Otherwise answer no.",
+        "autofill": "never"
+      },
+      {
+        "id": "dual_publication_statement",
+        "label": "Prior/concurrent publication statement",
+        "type": "textarea",
+        "required": false,
+        "help": "Optional. Used only when 'dual_publication' is 'yes': identify the results/data/figures taken from other published or pending manuscripts and explain why this does not constitute dual publication.",
+        "autofill": "never",
+        "required_if": "dual_publication"
+      },
+      {
+        "id": "clinical_trial_registered",
+        "label": "Is the clinical trial protocol in an open access database?",
+        "type": "boolean",
+        "required": true,
+        "section": "declarations",
+        "help": "Answer yes if the clinical trial protocol has been submitted to an open access database. Answer no if it has not or this is not a clinical trial.",
+        "autofill": "never"
+      },
+      {
+        "id": "in_review",
+        "label": "Opt in to In Review preprint posting?",
+        "type": "boolean",
+        "required": true,
+        "section": "declarations",
+        "help": "Answer yes only if all authors agree to public preprint posting by Research Square under CC BY 4.0. Otherwise answer no.",
+        "autofill": "never"
+      },
+      {
+        "id": "peer_review",
+        "label": "Peer-review anonymization",
+        "type": "choice",
+        "required": false,
+        "help": "Optional. Whether author information is shown to reviewers. 'single-anonymized' shows author information to reviewers (the default); 'double-anonymized' hides it, in which case all identifying information must be removed from the files and placed in the cover letter (see https://www.nature.com/documents/nr-double-blind-peer-review.pdf). Left at the form default when blank.",
+        "options": [
+          "single-anonymized",
+          "double-anonymized"
+        ],
+        "autofill": "never"
+      },
+      {
+        "id": "comments_to_editor",
+        "label": "Comments to the editor",
+        "type": "textarea",
+        "required": false,
+        "help": "Optional. Additional information for the editor, typed into the eJournalPress comments box: previous manuscript numbers for earlier versions, suggested or excluded referees, or (for a presubmission enquiry) the references used.",
+        "autofill": "never"
+      },
+      {
+        "id": "previous_interactions",
+        "label": "Previous interactions",
+        "type": "multichoice",
+        "required": true,
+        "section": "declarations",
+        "help": "Choose all editorial or marketing interactions that apply to this submission. Choose None of the above if none apply.",
+        "options": [
+          "Interaction with a member of the editorial team during a site visit",
+          "Interaction with a member of the editorial team at a conference",
+          "Invitation from a member of the editorial team based on a preprint",
+          "Invitation from a member of the editorial team and not related to a preprint",
+          "Other interaction with a member of the editorial team not covered above",
+          "Submitted due to a webinar or other event held by the journal",
+          "Submitted due to a call for papers or as part of a collection",
+          "Content related to my submission was recently published by this journal",
+          "Related content/promotion via a search engine (Google, Bing, Yahoo etc.)",
+          "Related content/promotion on social media (Facebook, Twitter LinkedIn)",
+          "Related content/promotion on researcher networks (ResearchGate etc.)",
+          "Related content/promotion in an e-mail/e-alert",
+          "None of the above",
+          "Other"
+        ],
+        "min_count": 1,
+        "autofill": "never"
+      },
+      {
+        "id": "previous_interaction_details",
+        "label": "Other interaction details",
+        "type": "textarea",
+        "section": "declarations",
+        "help": "Describe any other interaction relevant to the submission.",
+        "autofill": "never"
+      },
+      {
+        "id": "previous_editor",
+        "label": "Previously contacted editor",
+        "type": "text",
+        "section": "declarations",
+        "help": "Optional. Enter the exact name of the editor as shown in the portal.",
+        "autofill": "never"
+      },
+      {
+        "id": "apc_waiver",
+        "label": "Request an APC discount or waiver?",
+        "type": "boolean",
+        "section": "declarations",
+        "help": "Answer yes to request a discount or waiver. The journal may ask for evidence to support the request.",
+        "autofill": "never"
+      },
+      {
+        "id": "transparent_peer_review",
+        "label": "Transparent peer review acknowledgment",
+        "type": "boolean",
+        "required": true,
+        "section": "attestations",
+        "help": "Confirm that you understand the journal's transparent peer review policy, including publication of reviewers' comments and author rebuttals for accepted original research articles.",
+        "autofill": "never",
+        "confirm": true
+      }
+    ]
   }
 }

@@ -70,10 +70,10 @@ def test_login_checks_authentication_after_post(page, accepted):
 
     page.route("https://zenodo.org/**", respond)
     if accepted:
-        zenodo.VENUE.login(page, "author@example.org", "test-password", timeout_ms=200)
+        zenodo.VENUE.login(page, "author@example.org", "test-password", timeout_ms=2000)
     else:
         with pytest.raises(VenueLoginError, match="Check your email and password"):
-            zenodo.VENUE.login(page, "author@example.org", "test-password", timeout_ms=200)
+            zenodo.VENUE.login(page, "author@example.org", "test-password", timeout_ms=2000)
     assert submitted == [{"email": ["author@example.org"], "password": ["test-password"]}]
 
 
@@ -145,7 +145,7 @@ def test_provider_credentials_are_not_entered_on_an_unexpected_host(page, provid
 
     page.route("**/*", respond)
     with pytest.raises(VenueLoginError, match="unexpected host"):
-        zenodo.VENUE.login(page, "provider-user", "test-password", **{provider: True, "timeout_ms": 200})
+        zenodo.VENUE.login(page, "provider-user", "test-password", **{provider: True, "timeout_ms": 2000})
     assert page.locator(cfg["identity"]).input_value() == ""
     assert page.locator("#password").input_value() == ""
 

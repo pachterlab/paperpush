@@ -646,6 +646,31 @@
       "open_access": "no"
     }
   },
+  "nature_communications.sub.txt": {
+    "venue": "nature_communications",
+    "fields": {
+      "article_type": "Article",
+      "title": "PAPERPUSH TEST - DO NOT REVIEW",
+      "abstract": "This fictional manuscript tests the paperpush submission wizard. It contains no research and is intended only for software testing.",
+      "subject_level": "Biological sciences | Biochemistry\nBiological sciences | Biophysics",
+      "authors": "Dr | Alex | Example | alex@example.com | Example University | United States | Pasadena | yes | | | | | | CA | 91125\nDr | Jordan | Example | jordan@example.com | Example University | United States | Pasadena | no | | | | 100 Example Street | | CA | 91125",
+      "manuscript_file": "tests/manuscript_files/nature_communications/nature_communications_manuscript.pdf",
+      "cover_letter": "tests/manuscript_files/nature_communications/nature_communications_cover_letter.pdf",
+      "figure_files": "tests/manuscript_files/nature_communications/figures/fig1.tif | Figure 1",
+      "supplementary_files": "tests/manuscript_files/nature_communications/supplement.pdf | Supplementary Information | Fictional portal test material",
+      "authorship_confirmation": "yes",
+      "are_you_corresponding": "no",
+      "research_square_dashboard": "yes",
+      "competing_interests": "no",
+      "clinical_trial": "no",
+      "dual_publication": "no",
+      "clinical_trial_registered": "no",
+      "in_review": "no",
+      "peer_review": "single-anonymized",
+      "previous_interactions": "None of the above",
+      "transparent_peer_review": "yes"
+    }
+  },
   "nature_biotech.sub.txt": {
     "venue": "nature_biotech",
     "fields": {

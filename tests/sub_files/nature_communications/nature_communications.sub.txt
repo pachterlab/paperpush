@@ -1,0 +1,195 @@
+# paperpush submission file for nature_communications  -*- mode: yaml -*-
+# Nature Communications
+#
+# Edit the values below, then:
+#   - to validate against venue guidelines: `paperpush validate nature_communications.sub.txt`
+#   - to fill out submission portal: `paperpush submit nature_communications.sub.txt`
+# Lines starting with '#' are comments and are ignored.
+#
+# To fill this in through a form instead, open it in the paperpush web page:
+#   - run:  paperpush web nature_communications.sub.txt   (use this file's path)
+#   - or visit https://paperpush.onrender.com and drag this file onto the page
+#
+# To fill this out with AI from your manuscript files:
+#   - run this prompt in an AI agent (e.g. Claude Code):  /paperpush-autofill nature_communications.sub.txt
+#   - or run:  paperpush autofill --engine api -p MANUSCRIPT_DIR nature_communications.sub.txt
+
+@venue: nature_communications
+# submission guide: https://www.nature.com/ncomms/submit
+
+# ----------------------------------------------------------------------
+# Manuscript type
+# ----------------------------------------------------------------------
+
+# Article type (choice, REQUIRED)
+#   Choose the manuscript type shown on the opening page of the journal portal.
+#   options: Article | Review Article | Comment | Perspective | Matters Arising | Registered Report | Withdrawn Registration
+article_type: Article
+
+# ----------------------------------------------------------------------
+# Files
+# ----------------------------------------------------------------------
+
+# Manuscript file (file, REQUIRED)
+#   Path to the manuscript, uploaded as the 'Article File' on the eJournalPress upload step.
+#   each file at most 30 MB
+manuscript_file: tests/manuscript_files/nature_communications/nature_communications_manuscript.pdf
+
+# Figure files (filelist, optional)
+#   One figure file per line as path | title | color. Title and color are optional. Color, when offered by the portal, is color or bw.
+figure_files: |
+  tests/manuscript_files/nature_communications/figures/fig1.tif | Figure 1
+
+# Table files (filelist, optional)
+#   One table file per line as path | title. Title is optional.
+table_files: |
+  
+
+# Supplementary information files (filelist, optional)
+#   One file per line as path | title | description. Title and description are optional. Uploaded as Supplementary Info.
+#   each file at most 30 MB
+supplementary_files: |
+  tests/manuscript_files/nature_communications/supplement.pdf | Supplementary Information | Fictional portal test material
+
+# Cover letter (file, REQUIRED)
+#   Path to the file uploaded as Author Cover Letter.
+cover_letter: tests/manuscript_files/nature_communications/nature_communications_cover_letter.pdf
+
+# Other files (filelist, optional)
+#   One file per line as path | type | title | description. Choose a file type from the listed options. Title and description are used when the portal offers those controls.
+#   file types: Supplementary Dataset | Video | Related Manuscript File | LaTeX Supplementary File
+additional_files: |
+  
+
+# ----------------------------------------------------------------------
+# Manuscript details
+# ----------------------------------------------------------------------
+
+# Manuscript title (text, REQUIRED)
+#   The full title of the manuscript, typed into the eJournalPress title box.
+title: PAPERPUSH TEST - DO NOT REVIEW
+
+# Abstract (textarea, REQUIRED)
+#   Plain-text abstract, typed into the eJournalPress abstract box.
+abstract: |
+  This fictional manuscript tests the paperpush submission wizard. It contains no research and is intended only for software testing.
+
+# Subject categories (textarea, REQUIRED)
+#   Nature subject classification, chosen from the dependent menus on the eJournalPress subjects step. The category tree is not a fixed depth: every branch has a level 1 and level 2, and some continue deeper, to as many as six levels. Format each category as its level names joined by ' | ' (subject_level_1 | subject_level_2 | ...), giving as many levels as the chosen branch offers; level 1 and level 2 are required and the deeper levels are optional. Provide between two and five categories in total, each on its own line. Each part must match a category name exactly. List the valid values from the command line with python -m paperpush.venues.nature: run it with no arguments for the level-1 categories, then add the chosen names one at a time (a quoted level-1 name for its level-2 categories, a quoted level-1 and level-2 pair for its level-3 categories, a level-1/level-2/level-3 triple for its level-4 categories) to drill deeper. Example: python -m paperpush.venues.nature 'Biological sciences | Biochemistry | Proteomics'.
+subject_level: |
+  Biological sciences | Biochemistry
+  Biological sciences | Biophysics
+
+# Collection (text, optional)
+#   Optional. Enter the exact current collection name from the portal.
+collection: 
+
+# ----------------------------------------------------------------------
+# Authors
+# ----------------------------------------------------------------------
+
+# Authors (authorlist, REQUIRED)
+#   One line per author as title | first name | last name | email | institution | country/region | city | corresponding (yes/no). Then append middle name | secondary email | department | address line 1 | address line 2 | state/province | postal code. Every author needs a postal code. The corresponding author needs a title and each contributing author needs address line 1. For a contributing author, you can also append professional title | URL | keyword 1 | keyword 2 | keyword 3 | keyword 4. Keep a blank column for any omitted value preceding one you supply. The portal uses the submitting account profile when you submit as the corresponding author.
+authors: |
+  Dr | Alex | Example | alex@example.com | Example University | United States | Pasadena | yes | | | | | | CA | 91125
+  Dr | Jordan | Example | jordan@example.com | Example University | United States | Pasadena | no | | | | 100 Example Street | | CA | 91125
+
+# Are you the corresponding author? (boolean, REQUIRED)
+#   Whether you (the submitting account holder) are the corresponding author. Answer yes or no.
+are_you_corresponding: no
+
+# Gender of corresponding author (choice, optional)
+#   Required when you are the corresponding author. Choose one of the listed options.
+#   options: Man | Woman | Non-binary or gender diverse | Prefer not to disclose
+corresponding_gender: 
+
+# ----------------------------------------------------------------------
+# Declarations
+# ----------------------------------------------------------------------
+
+# Competing interests (boolean, REQUIRED)
+#   Nature Portfolio requires every submission to declare competing financial and/or non-financial interests. Answer 'no' if the authors have no competing interests, or 'yes' if they do (in which case list them in 'competing_interests_statement' and in a paragraph at the end of the manuscript).
+competing_interests: no
+
+# Competing interests statement (textarea, optional)
+#   Optional. Used only when 'competing_interests' is 'yes': the paragraph describing the competing interests, typed into the eJournalPress statement box.
+competing_interests_statement: |
+  
+
+# Code availability statement (textarea, optional)
+#   If code is central to the work, describe how it will be shared for review and publication. Leave blank if no central code was developed. The runner declines the optional Code Ocean and Figshare services.
+#   at most 4000 characters
+code_availability: |
+  
+
+# Published or under consideration elsewhere (boolean, REQUIRED)
+#   Answer yes if any results, data, or figures have been published or are under consideration elsewhere, and explain in dual_publication_statement. Otherwise answer no.
+dual_publication: no
+
+# Prior/concurrent publication statement (textarea, optional)
+#   Optional. Used only when 'dual_publication' is 'yes': identify the results/data/figures taken from other published or pending manuscripts and explain why this does not constitute dual publication.
+dual_publication_statement: |
+  
+
+# Is this a clinical trial? (boolean, REQUIRED)
+#   Answer yes or no. The portal requires clinical trial registration information and supporting documents where applicable.
+clinical_trial: no
+
+# Is the clinical trial protocol in an open access database? (boolean, REQUIRED)
+#   Answer yes if the clinical trial protocol has been submitted to an open access database. Answer no if it has not or this is not a clinical trial.
+clinical_trial_registered: no
+
+# Opt in to In Review preprint posting? (boolean, REQUIRED)
+#   Answer yes only if all authors agree to public preprint posting by Research Square under CC BY 4.0. Otherwise answer no.
+in_review: no
+
+# Previous interactions (multichoice, REQUIRED)
+#   Choose all editorial or marketing interactions that apply to this submission. Choose None of the above if none apply.
+#   select 1-any, comma-separated
+#   options: Interaction with a member of the editorial team during a site visit | Interaction with a member of the editorial team at a conference | Invitation from a member of the editorial team based on a preprint | Invitation from a member of the editorial team and not related to a preprint | Other interaction with a member of the editorial team not covered above | Submitted due to a webinar or other event held by the journal | Submitted due to a call for papers or as part of a collection | Content related to my submission was recently published by this journal | Related content/promotion via a search engine (Google, Bing, Yahoo etc.) | Related content/promotion on social media (Facebook, Twitter LinkedIn) | Related content/promotion on researcher networks (ResearchGate etc.) | Related content/promotion in an e-mail/e-alert | None of the above | Other
+previous_interactions: None of the above
+
+# Other interaction details (textarea, optional)
+#   Describe any other interaction relevant to the submission.
+previous_interaction_details: |
+  
+
+# Previously contacted editor (text, optional)
+#   Optional. Enter the exact name of the editor as shown in the portal.
+previous_editor: 
+
+# Request an APC discount or waiver? (boolean, optional)
+#   Answer yes to request a discount or waiver. The journal may ask for evidence to support the request.
+apc_waiver: 
+
+# ----------------------------------------------------------------------
+# Additional information
+# ----------------------------------------------------------------------
+
+# Comments to the editor (textarea, optional)
+#   Optional. Additional information for the editor, typed into the eJournalPress comments box: previous manuscript numbers for earlier versions, suggested or excluded referees, or (for a presubmission enquiry) the references used.
+comments_to_editor: |
+  
+
+# Peer-review anonymization (choice, optional)
+#   Optional. Whether author information is shown to reviewers. 'single-anonymized' shows author information to reviewers (the default); 'double-anonymized' hides it, in which case all identifying information must be removed from the files and placed in the cover letter (see https://www.nature.com/documents/nr-double-blind-peer-review.pdf). Left at the form default when blank.
+#   options: single-anonymized | double-anonymized
+peer_review: single-anonymized
+
+# ----------------------------------------------------------------------
+# Attestations
+# ----------------------------------------------------------------------
+
+# Authorship confirmation (boolean, REQUIRED; must be yes to submit)
+#   Confirm that the corresponding author has read the Nature journal policies on author responsibilities and submits the manuscript in accordance with those policies.
+authorship_confirmation: yes
+
+# Research Square author dashboard (boolean, REQUIRED; must be yes to submit)
+#   Confirm that your manuscript and associated personal data will be shared with Research Square to provide the author dashboard.
+research_square_dashboard: yes
+
+# Transparent peer review acknowledgment (boolean, REQUIRED; must be yes to submit)
+#   Confirm that you understand the journal's transparent peer review policy, including publication of reviewers' comments and author rebuttals for accepted original research articles.
+transparent_peer_review: yes
+
+# vim: set filetype=yaml :

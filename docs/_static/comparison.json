@@ -27,7 +27,7 @@
     ],
     "portal_filling": [
       "yes",
-      "30 venues"
+      "31 venues"
     ],
     "respond_reviewers": [
       "yes",
@@ -88,7 +88,7 @@
     ],
     "portal_db": [
       "yes",
-      "30 venues, open JSON"
+      "31 venues, open JSON"
     ],
     "metadata_file": [
       "yes",

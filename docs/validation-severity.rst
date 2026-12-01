@@ -251,6 +251,7 @@ and the explicit initial-submission override above.
    "layout.footnotes","warning","Footnotes are read from the Word or LaTeX markup; a venue may accept them moved elsewhere, so the author decides."
    "layout.forbidden_fonts","warning","The fonts a Word file names are reported; the author decides how to replace them."
    "layout.heading_levels","warning","Heading levels are read from Word heading styles or LaTeX sectioning; a run-in heading style can count as a level."
+   "layout.heading_numbering","warning","Gaps, repeats, and backward jumps in manually numbered sibling headings may indicate a numbering mistake in Word or LaTeX."
    "layout.heading_spacing","suggestion","Compares blank paragraphs and paragraph spacing before Word headings of the same level in comparable contexts."
    "layout.language","warning","Measurements or inference suggest a venue-rule violation; typography and document geometry are not conclusive."
    "layout.line_numbers","warning","Measurements or inference suggest a venue-rule violation; typography and document geometry are not conclusive."
