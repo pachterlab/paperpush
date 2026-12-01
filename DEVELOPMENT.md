@@ -171,12 +171,13 @@ Three things read it:
   installs them from there. Skills in `CONTRIBUTOR_SKILLS` (the ones that need
   a clone) are installed only with `--all` or by name. The pre-commit hook
   re-syncs the copy whenever `skills/` is in a commit.
-- **This checkout.** `.claude/skills/<name>` are symlinks to `skills/<name>`,
-  so Claude Code loads them here with nothing installed.
+- **This checkout.** Install the plugin from the clone
+  (`/plugin marketplace add .`, then `/plugin install paperpush@paperpush`).
+  It reads `skills/` in place, so Claude Code loads the skills as
+  `paperpush:<name>` and picks up edits without reinstalling.
 
-A new skill needs its directory in `skills/`, a symlink in `.claude/skills/`,
-and a row in the skills table in `AGENTS.md`. `tests/test_skills.py` checks all
-three, as well as the package copy.
+A new skill needs its directory in `skills/` and a row in the skills table in
+`AGENTS.md`. `tests/test_skills.py` checks both, as well as the package copy.
 
 ## Website
 

@@ -88,8 +88,9 @@ in its first and last rounds; `prepare-submission` and `submit` use `login` for 
   `codex plugin add paperpush@paperpush`. Or `paperpush install-skills --agent codex`.
 - **Any other agent**: `paperpush install-skills --dest <that agent's skills
   directory>`, or point it at `skills/<name>/SKILL.md`.
-- **In a clone of this repo**, Claude Code already loads them from
-  `.claude/skills/`, which links to `skills/`.
+- **In a clone of this repo**, add the clone as a marketplace:
+  `/plugin marketplace add .`, then `/plugin install paperpush@paperpush`.
+  The plugin reads `skills/` in place, so edits take effect without reinstalling.
 
 ## The one rule: you are the extractor
 

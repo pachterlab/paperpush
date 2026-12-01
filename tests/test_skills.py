@@ -30,12 +30,6 @@ def test_skill_front_matter(name):
     assert skills._description(text), "missing description"
 
 
-@pytest.mark.parametrize("name", SKILL_NAMES)
-def test_claude_skills_link_to_skills_dir(name):
-    link = REPO_ROOT / ".claude" / "skills" / name
-    assert link.is_symlink() and link.resolve() == (REPO_ROOT / "skills" / name).resolve()
-
-
 def test_agents_md_lists_every_skill():
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     for name in SKILL_NAMES:
