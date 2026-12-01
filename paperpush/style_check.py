@@ -434,6 +434,9 @@ def conventions(paragraphs: list[str], *, hyphens: bool = True, et_al_period: Op
 _ACRONYM = re.compile(r"(?<![\w\-/.\\@])([A-Z][A-Z&]*[A-Z])(s?)(?![\w/@])(?!-(?![a-z]))")
 # "full term (ACR)", "(ACRs)", "(ACR; ref. 3)", "(ACR, ...)".
 _DEFINITION = re.compile(r"\(\s*([A-Z][A-Z&]*[A-Z])s?\s*(?=[);,])")
+# "[ACR]" spells an acronym out inside a parenthesis: "(with untranslated regions [UTRs])". Square
+# brackets also hold citations and editorial insertions, so it counts only when the words before spell it.
+_BRACKET_DEFINITION = re.compile(r"\[\s*([A-Z][A-Z&]*[A-Z])s?\s*(?=[\];,])")
 # A mixed-case coinage in parentheses, "t-Distributed Neural Networks (TDistNNs)": an acronym only
 # when the words before it spell its capitals, so "(PyTorch)" or "(ImageNet)" is not one.
 # A legend's glossary entry, "FA: false alarms" or "FA = false alarms", at the start of a sentence: a definition in a legend only.
@@ -449,7 +452,7 @@ _KNOWN = frozenset(
     PET EEG ECG EKG FDA NIH NSF ERC WHO CDC MIT UCLA USC MD PHD PhD MS MSc BS BSc BA MA ET AL FIG EQ VS IE EG CF NB PS AND OR THE OF IN ON
     AT TO FOR BY WITH IS ARE NOT ABSTRACT INTRODUCTION METHODS RESULTS DISCUSSION CONCLUSION CONCLUSIONS REFERENCES ACKNOWLEDGMENTS
     ACKNOWLEDGEMENTS SUPPLEMENTARY APPENDIX BACKGROUND MATERIALS DATA CODE AVAILABILITY FUNDING TABLE FIGURE NY CA MA TX UK LLC INC
-    MATLAB ATP GTP NADH NADPH TEX LATEX BIBTEX API APIs HTTP HTTPS SQL IBM NASA NVIDIA AMD AWS
+    FASTA FASTQ MATLAB ATP GTP NADH NADPH TEX LATEX BIBTEX API APIs HTTP HTTPS SQL IBM NASA NVIDIA AMD AWS
     LLM FLOP FLOPS MDP PPO MLP SGD RL KL NLP SOTA AUC AUROC ROC MSE BLEU ROUGE IID OOD PCA SVD QA VQA
     BERT GPT CLIP TPU KV ODE PDE CIFAR MNIST
     DAPI EDTA EGTA PBS BSA DMSO SDS FBS DMEM RPMI HEPES DTT GFP EGFP RFP YFP CFP FLAG NAD FAD ADP GDP""".split()
@@ -484,10 +487,18 @@ def _counts(paragraph: str) -> bool:
     # ("2.2 2.4 2.6 Loss TREC predicts best data place LR drops ..."), where no acronym is introduced
     # (ICLR 2026 audit: a teaser figure's labels read as uses before the introduction's definitions).
     words = paragraph.split()
+    if len(words) >= 20 and sum(bool(_FIGURE_DEBRIS_TOKEN.fullmatch(w)) for w in words) >= _FIGURE_DEBRIS_SHARE * len(words):
+        return False
     return len(words) < 20 or sum(bool(_NUMBER_TOKEN.fullmatch(w)) for w in words) < 0.3 * len(words)
 
 
 _NUMBER_TOKEN = re.compile(r"[(\[]?[-+\u2212]?[\d.,]+[%\u00d7]?[)\],;]?|[\u00b1\u00d7]")
+# A vector figure's labels in a PDF's page text: ellipses, stars, bullets, arrows, and panel letters
+# standing alone ("…WT VCRS * … … * •Coincidence <k Flank cutoff ... a b WT VCRS c"), where no acronym is
+# introduced (Nature Communications audit: a schematic's "overlap to WT" read as a use before the Methods
+# defined "wild-type (WT)"). "a", "A", and "I" are words. Prose, even dense with math, stays under 7%.
+_FIGURE_DEBRIS_TOKEN = re.compile(r"[…*•·<>+→←↓↑à]+|[B-HJ-Zb-z]")
+_FIGURE_DEBRIS_SHARE = 0.1
 
 
 @dataclass
@@ -621,6 +632,25 @@ def _not_a_use(p: str, m: re.Match, tokens: set[str]) -> bool:
 _REVERSE_DEFINITION = re.compile(r"(?<![\w\-/.\\@])([A-Z][A-Z&]*[A-Z])s?\s*\(\s*([A-Za-z][^()]{2,80}?)\s*\)")
 
 
+def _bracket_definitions(p: str) -> set[tuple[str, int]]:
+    """``(acronym, offset)`` for each "full term [ACR]" in ``p``: a word just before it starts with the acronym's letter.
+
+    The words need not spell every letter: "untranslated regions [UTRs]" (one word for "UT").
+    """
+    out = set()
+    for m in _BRACKET_DEFINITION.finditer(p):
+        before = _definition_before(p, m.start(1))
+        words = re.findall(r"[A-Za-z][A-Za-z0-9'-]*", before)[-len(m.group(1)) - 2 :]
+        if re.search(r"[A-Za-z]\s*$", before) and (_expansion(before, m.group(1)) or any(w[0].lower() == m.group(1)[0].lower() for w in words)):
+            out.add((m.group(1), m.start(1)))
+    return out
+
+
+def _definition_before(p: str, pos: int) -> str:
+    """The text of ``p`` before the bracket that opens the definition at ``pos``: "(" or "["."""
+    return p[: max(p.rfind("(", 0, pos), p.rfind("[", 0, pos))]
+
+
 def _reverse_definitions(p: str) -> list[tuple[str, int, str]]:
     """``(acronym, offset, full term)`` for each "ACR (full term)" in ``p``: the term's words spell it, from its start.
 
@@ -671,7 +701,7 @@ def _scan_acronyms(paragraphs: list[str], mixed: set[str] | frozenset[str] = fro
     for i, p in enumerate(paragraphs):
         if not _counts(p):
             if not _is_heading(p) or _CAPTION_START.match(p):
-                defs = {(m.group(1), m.start(1)) for m in _acronym_matches(p, _DEFINITION, mixed_def)}
+                defs = {(m.group(1), m.start(1)) for m in _acronym_matches(p, _DEFINITION, mixed_def)} | _bracket_definitions(p)
                 if _CAPTION_START.match(p):
                     defs |= {(m.group(1), m.start(1)) for m in _LEGEND_DEFINITION.finditer(p)}
                 for m in _acronym_matches(p, _ACRONYM, mixed_use):
@@ -684,13 +714,13 @@ def _scan_acronyms(paragraphs: list[str], mixed: set[str] | frozenset[str] = fro
             continue
         defined_here = {(m.group(1), m.start(1)) for m in _acronym_matches(p, _DEFINITION, mixed_def) if not _NOT_A_DEFINITION.match(p, m.end(1))}
         reverse = {(acr, pos): term for acr, pos, term in _reverse_definitions(p)}
-        defined_here |= set(reverse)
+        defined_here |= set(reverse) | _bracket_definitions(p)
         for acr, pos in sorted(defined_here, key=lambda x: x[1]):
             if _skipped(acr):
                 continue  # its uses are not counted either: "(USA)", "(III)"
             entry = found.setdefault(acr, _Acro())
             entry.definitions.append((i, pos))
-            before = reverse[(acr, pos)] + " " if (acr, pos) in reverse else p[: p.rfind("(", 0, pos)]
+            before = reverse[(acr, pos)] + " " if (acr, pos) in reverse else _definition_before(p, pos)
             expansion = _expansion(before, acr)
             if expansion and expansion not in entry.expansions:
                 entry.expansions.append(expansion)
@@ -717,7 +747,7 @@ def _float_acronyms(paragraphs: list[str], mixed: set[str] | frozenset[str], tok
     uses: Counter = Counter()
     defined: set[str] = set()
     for p in paragraphs:
-        defs = {(m.group(1), m.start(1)) for m in _acronym_matches(p, _DEFINITION, mixed_def)}
+        defs = {(m.group(1), m.start(1)) for m in _acronym_matches(p, _DEFINITION, mixed_def)} | _bracket_definitions(p)
         defs |= {(m.group(1), m.start(1)) for m in _LEGEND_DEFINITION.finditer(p)}
         defined |= {acr for acr, _ in defs}
         uses.update(m.group(1) for m in _acronym_matches(p, _ACRONYM, mixed_use) if (m.group(1), m.start(1)) not in defs and not _skipped(m.group(1)) and not _not_a_use(p, m, tokens))
@@ -765,7 +795,8 @@ def _phrase_pattern(phrase: str) -> re.Pattern:
     words = [w[:-1] if len(w) > 3 and w.lower().endswith("s") and not w.lower().endswith("ss") else w for w in re.findall(r"[A-Za-z0-9']+", phrase)]
     word = lambda w: r"(?:-\s+)?".join(re.escape(c) for c in w) + r"(?:e?s)?"
     joined = r"[\s\-\u2010\u2011]+".join(word(w) for w in words)
-    return re.compile(rf"(?<![A-Za-z0-9'\-]){joined}(?![A-Za-z0-9'])", re.IGNORECASE)
+    # Not inside a URL or file path ("download/cancer-mutation-census/v101" is no use of "Cancer Mutation Census").
+    return re.compile(rf"(?<![A-Za-z0-9'\-/.]){joined}(?![A-Za-z0-9'/])", re.IGNORECASE)
 
 
 def _expanded_uses(body: list[str], found: dict[str, _Acro]) -> tuple[dict[str, list[tuple[str, re.Match]]], dict[str, list[tuple[str, re.Match]]]]:
@@ -795,7 +826,7 @@ def _expanded_uses(body: list[str], found: dict[str, _Acro]) -> tuple[dict[str, 
         opening, section_start = section_start, False
         spans = [(acr, m) for acr, pattern in patterns.items() for m in pattern.finditer(p)]
         for acr, m in spans:
-            if re.match(rf"\s*\(\s*{re.escape(acr)}s?\s*[);,]", p[m.end() :]):
+            if re.match(rf"\s*[(\[]\s*{re.escape(acr)}s?\s*[)\];,]", p[m.end() :]):
                 continue  # spelled out to define it (again: that is "redefined")
             if any(o.start() <= m.start() and m.end() <= o.end() and o.end() - o.start() > m.end() - m.start() for _, o in spans):
                 continue
