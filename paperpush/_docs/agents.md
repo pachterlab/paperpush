@@ -412,8 +412,10 @@ files, or the figures embedded in the manuscript when none are attached), that
 figures, tables, and figure panels are cited in order, and that the title, abstract, authors,
 keywords, and statements in the `.sub` match the manuscript; that the abstract
 cites no references (and is structured when the venue asks), the manuscript
-gives a contact e-mail, every reference is cited, and self-citations are not
-excessive; and proofreads the prose mechanically (double spaces, doubled
+gives a contact e-mail, every reference is cited, a numbered reference list
+runs 1 to n with no gaps or repeats, and self-citations are not excessive
+(and queues `ai.citation_targets`, whether each citation points to the work
+its sentence names); and proofreads the prose mechanically (double spaces, doubled
 words, punctuation spacing, unbalanced brackets and quotes, common
 misspellings, repetitive word choice, numbers of 10 or more in digits,
 abbreviations written one way, acronyms spelled out at first use and their

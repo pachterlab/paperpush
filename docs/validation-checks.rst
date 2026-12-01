@@ -8,7 +8,7 @@ sensitive-data scan (see :ref:`submit-validation`).
 
 .. BEGIN VALIDATION CHECK COUNT
 
-PaperPush currently has **187 distinct validation check types** across its bundled venues. This count is generated from check IDs in validation reports for empty and representative file submissions, plus declarations for conditional paths; it excludes rules marked *not implemented*. The checks in any one report depend on the venue, supplied files, and selected options. Regenerate it with ``python scripts/gen_validation_check_count.py``.
+PaperPush currently has **194 distinct validation check types** across its bundled venues. This count is generated from check IDs in validation reports for empty and representative file submissions, plus declarations for conditional paths; it excludes rules marked *not implemented*. The checks in any one report depend on the venue, supplied files, and selected options. Regenerate it with ``python scripts/gen_validation_check_count.py``.
 
 .. END VALIDATION CHECK COUNT
 
@@ -38,234 +38,241 @@ Venue rules marked *not implemented* are excluded.
 **Checks that require AI**
 
 1. ``ai.anonymity`` — Nothing in the text reveals who the authors are (double-blind, reader's check)
-2. ``ai.consistency`` — Every .sub field agrees with the manuscript
-3. ``ai.cover_letter_venue`` — Cover letter addressed to the target venue (when the automatic check can't decide)
-4. ``ai.details.abstract_reporting`` — Abstract has the required form and subheadings (plus PRISMA/CONSORT items for reviews and trials)
-5. ``ai.details.author_details`` — Title page lists authors, affiliations, corresponding author, and contact emails
-6. ``ai.details.declarations`` — Required declarations (conflicts, data, contributions, funding) present and in the right place
-7. ``ai.details.ethics`` — Ethics approval and consent
-8. ``ai.details.heading_content`` — Section headings match the text under them
-9. ``ai.details.misplaced_content`` — Content is in the section it belongs to
-10. ``ai.details.nih_grant_numbers`` — NIH funding statements give grant numbers
-11. ``ai.details.supplementary`` — Every mention of supplementary material has a matching uploaded item
-12. ``ai.details.trademarks`` — Trademarked product names and ™/® symbols flagged
-13. ``ai.figure_reproduction.*`` — Each main figure is reproduced by rerunning the authors' code in a fresh environment (only run with --reproduce-figures)
-14. ``ai.figure_reproduction.all`` — Figures reproduced by rerunning the authors' code (--reproduce-figures)
-15. ``ai.figures.content_matches_text`` — Each figure and panel shows what its legend and the text say
-16. ``ai.figures.design`` — Figure design: axis labels and units, ticks and scale bars, axis limits, chart type, consistent color meaning
-17. ``ai.figures.raster_lettering`` — Lettering in raster figures (size, typeface, panel labels)
-18. ``ai.figures.raster_panels_cited`` — Every panel of the raster figures is cited
-19. ``ai.flagged_references`` — References the registry lookups flagged are really wrong
-20. ``ai.notes.abstract`` — Follows the guidelines' other abstract rules (not checked automatically)
-21. ``ai.notes.cover_letter`` — Follows the guidelines' other cover-letter rules (not checked automatically)
-22. ``ai.notes.figures`` — Follows the guidelines' other figure rules (not checked automatically)
-23. ``ai.notes.general`` — Follows the guidelines' other general rules (not checked automatically)
-24. ``ai.notes.keywords`` — Follows the guidelines' other keyword rules (not checked automatically)
-25. ``ai.notes.manuscript`` — Follows the guidelines' other manuscript rules (not checked automatically)
-26. ``ai.notes.references`` — Follows the guidelines' other reference rules (not checked automatically)
-27. ``ai.notes.sections`` — Follows the guidelines' other section rules (not checked automatically)
-28. ``ai.notes.statements`` — Follows the guidelines' other rules for statements and declarations (not checked automatically)
-29. ``ai.notes.supplementary`` — Follows the guidelines' other supplementary-material rules (not checked automatically)
-30. ``ai.notes.tables`` — Follows the guidelines' other table rules (not checked automatically)
-31. ``ai.notes.title_page`` — Follows the guidelines' other title-page rules (not checked automatically)
-32. ``ai.notes.upload`` — Follows the guidelines' other upload rules (not checked automatically)
-33. ``ai.prose`` — Spelling, grammar, and tense (read by AI)
-34. ``ai.reference_format`` — Reference list follows the guidelines' style
-35. ``ai.reference_journal.*`` — Each cited journal is correctly identified and indexed (only run with --reference-check-extended)
-36. ``ai.reference_primary.*`` — Each cited source is the original source of the claims that cite it (only run with --reference-check-extended)
-37. ``ai.reference_source.*`` — Each cited source supports the claims that cite it (only run with --reference-check-extended)
-38. ``ai.rigor.figure_provenance`` — Each figure panel is traced to the code and public data that draw it
-39. ``ai.rigor.reporting_guideline`` — Follows the reporting guideline for its study design (PRISMA for systematic reviews, CONSORT for trials, ...)
-40. ``ai.rigor.trial_registration`` — A clinical trial gives its own registration number
-41. ``ai.significant`` — 'Significant' means statistically significant, not large or important (read by AI)
-42. ``ai.tables_editable`` — Tables are editable text, not images
-43. ``ai.template`` — Looks prepared with the venue's template (judged from the layout when the file can't tell)
-44. ``ai.title_page_items`` — Title-page items that need reading (address, footnotes, summary, classification)
-45. ``ai.uncited_claims`` — Statistics, earlier studies, and other claims that need a source cite one
-46. ``ai.unverified_references`` — References that could not be verified are real
+2. ``ai.citation_targets`` — Each citation points to the work its sentence names (right number, right key)
+3. ``ai.code_formatting`` — Commands and function names are distinguishable and styled consistently
+4. ``ai.consistency`` — Every .sub field agrees with the manuscript
+5. ``ai.cover_letter_authors`` — Manuscript author list in the cover letter matches the .sub
+6. ``ai.cover_letter_title`` — Manuscript title in the cover letter matches the .sub
+7. ``ai.cover_letter_venue`` — Cover letter addressed to the target venue (when the automatic check can't decide)
+8. ``ai.details.abstract_reporting`` — Abstract has the required form and subheadings (plus PRISMA/CONSORT items for reviews and trials)
+9. ``ai.details.author_details`` — Title page lists authors, affiliations, corresponding author, and contact emails
+10. ``ai.details.declarations`` — Required declarations (conflicts, data, contributions, funding) present and in the right place
+11. ``ai.details.ethics`` — Ethics approval and consent
+12. ``ai.details.heading_content`` — Section headings match the text under them
+13. ``ai.details.misplaced_content`` — Content is in the section it belongs to
+14. ``ai.details.nih_grant_numbers`` — NIH funding statements give grant numbers
+15. ``ai.details.supplementary`` — Every mention of supplementary material has a matching uploaded item
+16. ``ai.details.trademarks`` — Trademarked product names and ™/® symbols flagged
+17. ``ai.figure_reproduction.*`` — Each main figure is reproduced by rerunning the authors' code in a fresh environment (only run with --reproduce-figures)
+18. ``ai.figure_reproduction.all`` — Figures reproduced by rerunning the authors' code (--reproduce-figures)
+19. ``ai.figures.content_matches_text`` — Each figure and panel shows what its legend and the text say
+20. ``ai.figures.design`` — Figure design: axis labels and units, ticks and scale bars, axis limits, chart type, consistent color meaning
+21. ``ai.figures.raster_lettering`` — Lettering in raster figures (size, typeface, panel labels)
+22. ``ai.figures.raster_panels_cited`` — Every panel of the raster figures is cited
+23. ``ai.flagged_references`` — References the registry lookups flagged are really wrong
+24. ``ai.notes.abstract`` — Follows the guidelines' other abstract rules (not checked automatically)
+25. ``ai.notes.cover_letter`` — Follows the guidelines' other cover-letter rules (not checked automatically)
+26. ``ai.notes.figures`` — Follows the guidelines' other figure rules (not checked automatically)
+27. ``ai.notes.general`` — Follows the guidelines' other general rules (not checked automatically)
+28. ``ai.notes.keywords`` — Follows the guidelines' other keyword rules (not checked automatically)
+29. ``ai.notes.manuscript`` — Follows the guidelines' other manuscript rules (not checked automatically)
+30. ``ai.notes.references`` — Follows the guidelines' other reference rules (not checked automatically)
+31. ``ai.notes.sections`` — Follows the guidelines' other section rules (not checked automatically)
+32. ``ai.notes.statements`` — Follows the guidelines' other rules for statements and declarations (not checked automatically)
+33. ``ai.notes.supplementary`` — Follows the guidelines' other supplementary-material rules (not checked automatically)
+34. ``ai.notes.tables`` — Follows the guidelines' other table rules (not checked automatically)
+35. ``ai.notes.title_page`` — Follows the guidelines' other title-page rules (not checked automatically)
+36. ``ai.notes.upload`` — Follows the guidelines' other upload rules (not checked automatically)
+37. ``ai.prose`` — Spelling, grammar, and tense (read by AI)
+38. ``ai.reference_format`` — Reference list follows the guidelines' style
+39. ``ai.reference_journal.*`` — Each cited journal is correctly identified and indexed (only run with --reference-check-extended)
+40. ``ai.reference_primary.*`` — Each cited source is the original source of the claims that cite it (only run with --reference-check-extended)
+41. ``ai.reference_source.*`` — Each cited source supports the claims that cite it (only run with --reference-check-extended)
+42. ``ai.rigor.figure_provenance`` — Each figure panel is traced to the code and public data that draw it
+43. ``ai.rigor.reporting_guideline`` — Follows the reporting guideline for its study design (PRISMA for systematic reviews, CONSORT for trials, ...)
+44. ``ai.rigor.trial_registration`` — A clinical trial gives its own registration number
+45. ``ai.significant`` — 'Significant' means statistically significant, not large or important (read by AI)
+46. ``ai.tables_editable`` — Tables are editable text, not images
+47. ``ai.template`` — Looks prepared with the venue's template (judged from the layout when the file can't tell)
+48. ``ai.title_page_items`` — Title-page items that need reading (address, footnotes, summary, classification)
+49. ``ai.uncited_claims`` — Statistics, earlier studies, and other claims that need a source cite one
+50. ``ai.unverified_references`` — References that could not be verified are real
 
 **Bibliography**
 
-47. ``bibliography.age`` — Share of references more than 10 years old
-48. ``bibliography.citation_style`` — In-text citations match the reference list's style (numbered or author-year)
-49. ``bibliography.density`` — Citation density (citations per 1,000 words), reported for information
-50. ``bibliography.entries`` — BibTeX entries are complete, closed, and have unique keys, and no work is listed twice
-51. ``bibliography.self_citations`` — Self-citations within limits (at most 15, and at most 80% of references)
-52. ``bibliography.uncited`` — Every reference is cited, and every citation has a reference
+51. ``bibliography.age`` — Share of references more than 10 years old
+52. ``bibliography.citation_style`` — In-text citations match the reference list's style (numbered or author-year)
+53. ``bibliography.density`` — Citation density (citations per 1,000 words), reported for information
+54. ``bibliography.entries`` — BibTeX entries are complete, closed, and have unique keys, and no work is listed twice
+55. ``bibliography.numbering`` — Numbered reference list runs 1 to n, with no number skipped, repeated, or out of sequence
+56. ``bibliography.self_citations`` — Self-citations within limits (at most 15, and at most 80% of references)
+57. ``bibliography.uncited`` — Every reference is cited, and every citation has a reference
 
 **Figure and table citations**
 
-53. ``citations.cross_references`` — Cross-references resolve (no “??”)
-54. ``citations.duplicate_captions`` — No two figures or tables share a caption or a number
-55. ``citations.figure`` — Main figures cited in order
-56. ``citations.figure_cited`` — Every main figure cited and present
-57. ``citations.missing_captions`` — Every figure and table has a caption
-58. ``citations.panels`` — Figure and table panels cited in order
-59. ``citations.supp_figure`` — Supplementary figures cited in order
-60. ``citations.supp_figure_cited`` — Every supplementary figure cited and present
-61. ``citations.supp_table`` — Supplementary tables cited in order
-62. ``citations.supp_table_cited`` — Every supplementary table cited and present
-63. ``citations.supplementary_attachments`` — Referenced supplementary material is attached
-64. ``citations.table`` — Main tables cited in order
-65. ``citations.table_cited`` — Every main table cited and present
+58. ``citations.cross_references`` — Cross-references resolve (no “??”)
+59. ``citations.duplicate_captions`` — No two figures or tables share a caption or a number
+60. ``citations.figure`` — Main figures cited in order
+61. ``citations.figure_cited`` — Every main figure cited and present
+62. ``citations.missing_captions`` — Every figure and table has a caption
+63. ``citations.panels`` — Figure and table panels cited in order
+64. ``citations.supp_figure`` — Supplementary figures cited in order
+65. ``citations.supp_figure_cited`` — Every supplementary figure cited and present
+66. ``citations.supp_table`` — Supplementary tables cited in order
+67. ``citations.supp_table_cited`` — Every supplementary table cited and present
+68. ``citations.supplementary_attachments`` — Referenced supplementary material is attached
+69. ``citations.table`` — Main tables cited in order
+70. ``citations.table_cited`` — Every main table cited and present
 
 **Submission and manuscript consistency**
 
-66. ``consistency.abstract`` — Abstract in the .sub matches the manuscript
-67. ``consistency.authors`` — Authors in the .sub match the manuscript (names, order, emails, ORCIDs)
-68. ``consistency.display_counts`` — Figure and table counts stated on the title page match the manuscript
-69. ``consistency.keywords`` — Keywords in the .sub match the manuscript
-70. ``consistency.statements`` — Statements in the .sub match the manuscript
-71. ``consistency.title`` — Title in the .sub matches the manuscript
-72. ``consistency.word_counts`` — Word counts stated on the title page match the manuscript
+71. ``consistency.abstract`` — Abstract in the .sub matches the manuscript
+72. ``consistency.authors`` — Authors in the .sub match the manuscript (names, order, emails, ORCIDs)
+73. ``consistency.display_counts`` — Figure and table counts stated on the title page match the manuscript
+74. ``consistency.keywords`` — Keywords in the .sub match the manuscript
+75. ``consistency.statements`` — Statements in the .sub match the manuscript
+76. ``consistency.title`` — Title in the .sub matches the manuscript
+77. ``consistency.word_counts`` — Word counts stated on the title page match the manuscript
 
 **Cover letter**
 
-73. ``cover_letter.date`` — Cover letter dated within the last 7 days
-74. ``cover_letter.venue`` — Cover letter addressed to the target venue
+78. ``cover_letter.date`` — Cover letter dated within the last 7 days
+79. ``cover_letter.venue`` — Cover letter addressed to the target venue
 
 **Additional manuscript details**
 
-75. ``details.affiliation_superscripts`` — Affiliation numbers after author names are superscripted
-76. ``details.latex_compiles`` — LaTeX source compiles to a PDF
-77. ``details.placeholders`` — No placeholders, to-do notes, comments, or highlighting left in the files
-78. ``details.reference_order`` — Reference list is alphabetical or follows first citation
-79. ``details.word_cleanliness`` — Word files have no tracked changes or EndNote fields
+80. ``details.affiliation_superscripts`` — Affiliation numbers after author names are superscripted
+81. ``details.latex_compiles`` — LaTeX source compiles to a PDF
+82. ``details.placeholders`` — No placeholders, to-do notes, comments, or highlighting left in the files
+83. ``details.reference_order`` — Reference list is alphabetical or follows first citation
+84. ``details.word_cleanliness`` — Word files have no tracked changes or EndNote fields
 
 **Figures**
 
-80. ``figures.color_mode`` — Figure color mode (RGB, CMYK, grayscale) matches the guidelines
-81. ``figures.colorblind`` — Figure colors distinguishable with red-green color blindness
-82. ``figures.default_colors`` — Figures do not use a plotting tool's default colors
-83. ``figures.dimensions`` — Figures within the guidelines' maximum width and height
-84. ``figures.dpi`` — Figures meet the minimum resolution (dpi)
-85. ``figures.font`` — Figure lettering uses the required typeface
-86. ``figures.font_consistency`` — Figure lettering uses one typeface across the figures
-87. ``figures.grayscale`` — Figure colors stay distinguishable when printed in gray
-88. ``figures.legends`` — Figure legends within the length limit, labeled, and placed where the guidelines ask
-89. ``figures.lettering`` — Figure panels labeled in the required style (e.g., a, b, c)
-90. ``figures.placement`` — Figures placed where the guidelines ask
-91. ``figures.text_size`` — Figure lettering within the guidelines' size range
+85. ``figures.color_mode`` — Figure color mode (RGB, CMYK, grayscale) matches the guidelines
+86. ``figures.colorblind`` — Figure colors distinguishable with red-green color blindness
+87. ``figures.default_colors`` — Figures do not use a plotting tool's default colors
+88. ``figures.dimensions`` — Figures within the guidelines' maximum width and height
+89. ``figures.dpi`` — Figures meet the minimum resolution (dpi)
+90. ``figures.font`` — Figure lettering uses the required typeface
+91. ``figures.font_consistency`` — Figure lettering uses one typeface across the figures
+92. ``figures.grayscale`` — Figure colors stay distinguishable when printed in gray
+93. ``figures.legends`` — Figure legends within the length limit, labeled, and placed where the guidelines ask
+94. ``figures.lettering`` — Figure panels labeled in the required style (e.g., a, b, c)
+95. ``figures.placement`` — Figures placed where the guidelines ask
+96. ``figures.text_size`` — Figure lettering within the guidelines' size range
 
 **Files**
 
-92. ``files.biosample_attributes`` — BioSample attributes file follows its NCBI package (mandatory attributes, allowed values, formats)
-93. ``files.manuscript_length`` — Manuscript within the portal's word/page limits
-94. ``files.total_size`` — Combined upload size within the portal's limit
-95. ``files.uploads`` — Upload files exist and have accepted types and sizes
+97. ``files.biosample_attributes`` — BioSample attributes file follows its NCBI package (mandatory attributes, allowed values, formats)
+98. ``files.manuscript_length`` — Manuscript within the portal's word/page limits
+99. ``files.total_size`` — Combined upload size within the portal's limit
+100. ``files.uploads`` — Upload files exist and have accepted types and sizes
 
 **Submission form**
 
-96. ``form`` — Submission form checked (needs a .sub file)
-97. ``form.authors`` — Author list is complete (names, corresponding author, emails)
-98. ``form.counts`` — Number of entries in list fields (keywords, authors, suggested reviewers, …) within the form's limits
-99. ``form.lengths`` — Text within the form's word/character limits
-100. ``form.options`` — Choices are valid options
-101. ``form.required`` — Required fields are filled and confirmations given
-102. ``form.schema`` — Field values have the right type and known field ids
-103. ``form.subfields`` — Structured entries (funding, reviewers, ...) are complete
-104. ``form.urls`` — Link fields hold http(s) URLs
+101. ``form`` — Submission form checked (needs a .sub file)
+102. ``form.authors`` — Author list is complete (names, corresponding author, emails)
+103. ``form.counts`` — Number of entries in list fields (keywords, authors, suggested reviewers, …) within the form's limits
+104. ``form.lengths`` — Text within the form's word/character limits
+105. ``form.options`` — Choices are valid options
+106. ``form.required`` — Required fields are filled and confirmations given
+107. ``form.schema`` — Field values have the right type and known field ids
+108. ``form.subfields`` — Structured entries (funding, reviewers, ...) are complete
+109. ``form.urls`` — Link fields hold http(s) URLs
 
 **Abstract and front matter**
 
-105. ``front_matter.abstract_citations`` — Abstract cites no references
-106. ``front_matter.contact_email`` — Manuscript gives a contact e-mail address
-107. ``front_matter.institutional_email`` — Author e-mail addresses are institutional, not personal (Gmail, Outlook, ...)
-108. ``front_matter.keywords`` — Keywords given in the .sub or the manuscript
-109. ``front_matter.orcid`` — ORCID iDs given in the .sub or the manuscript
-110. ``front_matter.structured_abstract`` — Abstract structured with the required headings
+110. ``front_matter.abstract_citations`` — Abstract cites no references
+111. ``front_matter.contact_email`` — Manuscript gives a contact e-mail address
+112. ``front_matter.institutional_email`` — Author e-mail addresses are institutional, not personal (Gmail, Outlook, ...)
+113. ``front_matter.keywords`` — Keywords given in the .sub or the manuscript
+114. ``front_matter.orcid`` — ORCID iDs given in the .sub or the manuscript
+115. ``front_matter.structured_abstract`` — Abstract structured with the required headings
 
 **Venue guidelines**
 
-111. ``guidelines`` — Author-guideline checks ran (needs a venue with recorded guidelines)
-112. ``guidelines.abstract_abbreviations`` — Abstract defines its abbreviations
-113. ``guidelines.ai_policy`` — Use of generative AI disclosed where the guidelines ask, and no AI tool listed as an author
-114. ``guidelines.counts`` — Number of figures, tables, and supplementary files within the guidelines' limits
-115. ``guidelines.cover_letter`` — Cover letter provided and within length
-116. ``guidelines.formats`` — Files are in formats the guidelines accept
-117. ``guidelines.length`` — Manuscript within the guidelines' word/page limits
-118. ``guidelines.reference_count`` — Reference count within the limit
-119. ``guidelines.reference_list`` — Reference entries follow the guidelines' rules on DOIs, preprints, and unpublished work
-120. ``guidelines.reference_style`` — Citation style matches the guidelines (numbered or author-year)
-121. ``guidelines.section_length`` — Sections within the guidelines' word limits
-122. ``guidelines.section_order`` — Sections in the guidelines' order
-123. ``guidelines.sections`` — Required section headings present
-124. ``guidelines.sizes`` — Files within the guidelines' size limits
-125. ``guidelines.statements`` — Required statements and declarations present
-126. ``guidelines.supplementary`` — Supplementary material bundled and within length as the guidelines ask
-127. ``guidelines.table_placement`` — Tables placed where the guidelines ask
-128. ``guidelines.template`` — Page layout matches a compiled copy of the venue's template
-129. ``guidelines.text_fields`` — Title, abstract, and keywords within the guidelines' limits
-130. ``guidelines.title_page`` — Title page carries the required items
-131. ``guidelines.title_page_file`` — Title page uploaded as a separate file
-132. ``guidelines.title_page_own_page`` — Title page on a page of its own, before the abstract
+116. ``guidelines`` — Author-guideline checks ran (needs a venue with recorded guidelines)
+117. ``guidelines.abstract_abbreviations`` — Abstract defines its abbreviations
+118. ``guidelines.ai_policy`` — Use of generative AI disclosed where the guidelines ask, and no AI tool listed as an author
+119. ``guidelines.counts`` — Number of figures, tables, and supplementary files within the guidelines' limits
+120. ``guidelines.cover_letter`` — Cover letter provided and within length
+121. ``guidelines.formats`` — Files are in formats the guidelines accept
+122. ``guidelines.length`` — Manuscript within the guidelines' word/page limits
+123. ``guidelines.reference_count`` — Reference count within the limit
+124. ``guidelines.reference_list`` — Reference entries follow the guidelines' rules on DOIs, preprints, and unpublished work
+125. ``guidelines.reference_style`` — Citation style matches the guidelines (numbered or author-year)
+126. ``guidelines.section_length`` — Sections within the guidelines' word limits
+127. ``guidelines.section_order`` — Sections in the guidelines' order
+128. ``guidelines.sections`` — Required section headings present
+129. ``guidelines.sizes`` — Files within the guidelines' size limits
+130. ``guidelines.statements`` — Required statements and declarations present
+131. ``guidelines.supplementary`` — Supplementary material bundled and within length as the guidelines ask
+132. ``guidelines.table_placement`` — Tables placed where the guidelines ask
+133. ``guidelines.template`` — Page layout matches a compiled copy of the venue's template
+134. ``guidelines.text_fields`` — Title, abstract, and keywords within the guidelines' limits
+135. ``guidelines.title_page`` — Title page carries the required items
+136. ``guidelines.title_page_file`` — Title page uploaded as a separate file
+137. ``guidelines.title_page_own_page`` — Title page on a page of its own, before the abstract
 
 **Integrity and external sources**
 
-133. ``integrity.ai_text`` — Share of the text an AI-text detector reads as AI-generated (AI-detection scan)
-134. ``integrity.anonymity`` — Nothing identifies the authors (double-blind)
-135. ``integrity.chatbot_residue`` — No text left over from a chatbot's reply ("As an AI language model", "Regenerate response")
-136. ``integrity.dois`` — Reference DOIs match the works they cite
-137. ``integrity.hidden_text`` — No hidden text or prompts aimed at AI reviewers
-138. ``integrity.isbns`` — Reference ISBNs are valid and belong to the books cited
-139. ``integrity.journal_indexing`` — Each cited journal is in an index OpenAlex tracks (CWTS core, DOAJ, MEDLINE, SciELO)
-140. ``integrity.latex_cleaner`` — Nothing for arxiv_latex_cleaner to strip from the LaTeX source
-141. ``integrity.links`` — Links cited in the files and URL fields are reachable
-142. ``integrity.openreview`` — Each author has an active OpenReview profile matching their name and email domain
-143. ``integrity.pdf_reader`` — PDF text extractor (pdfminer.six) installed, which the PDF-based checks need
-144. ``integrity.plagiarism`` — The manuscript's text does not match other sources (plagiarism scan)
-145. ``integrity.reference_details`` — Each reference's authors, journal, year, volume, issue, pages, and (for a book) edition and publisher match the work it cites, and nothing it needs is missing
-146. ``integrity.reference_versions`` — References cite the journal article, or the latest preprint
-147. ``integrity.retractions`` — No cited work has been retracted
-148. ``integrity.sensitive`` — No secrets or private information in the files
-149. ``integrity.stale_pdf`` — Each uploaded PDF is up to date with the source file beside it (.tex, .docx, .md)
-150. ``integrity.unmatched_references`` — References without a DOI match a registered work
+138. ``integrity.ai_text`` — Share of the text an AI-text detector reads as AI-generated (AI-detection scan)
+139. ``integrity.anonymity`` — Nothing identifies the authors (double-blind)
+140. ``integrity.chatbot_residue`` — No text left over from a chatbot's reply ("As an AI language model", "Regenerate response")
+141. ``integrity.dois`` — Reference DOIs match the works they cite
+142. ``integrity.hidden_text`` — No hidden text or prompts aimed at AI reviewers
+143. ``integrity.isbns`` — Reference ISBNs are valid and belong to the books cited
+144. ``integrity.journal_indexing`` — Each cited journal is in an index OpenAlex tracks (CWTS core, DOAJ, MEDLINE, SciELO)
+145. ``integrity.latex_cleaner`` — Nothing for arxiv_latex_cleaner to strip from the LaTeX source
+146. ``integrity.links`` — Links cited in the files and URL fields are reachable
+147. ``integrity.openreview`` — Each author has an active OpenReview profile matching their name and email domain
+148. ``integrity.pdf_reader`` — PDF text extractor (pdfminer.six) installed, which the PDF-based checks need
+149. ``integrity.plagiarism`` — The manuscript's text does not match other sources (plagiarism scan)
+150. ``integrity.reference_details`` — Each reference's authors, journal, year, volume, issue, pages, and (for a book) edition and publisher match the work it cites, and nothing it needs is missing
+151. ``integrity.reference_versions`` — References cite the journal article, or the latest preprint
+152. ``integrity.retractions`` — No cited work has been retracted
+153. ``integrity.sensitive`` — No secrets or private information in the files
+154. ``integrity.stale_pdf`` — Each uploaded PDF is up to date with the source file beside it (.tex, .docx, .md)
+155. ``integrity.unmatched_references`` — References without a DOI match a registered work
 
 **Page layout**
 
-151. ``layout.density`` — Main-text pages are full and use the page limit (AI conferences)
-152. ``layout.font`` — Body font matches the guidelines
-153. ``layout.font_size`` — Body text size matches the guidelines
-154. ``layout.footnotes`` — No footnotes or endnotes where the guidelines forbid them
-155. ``layout.forbidden_fonts`` — No fonts the guidelines forbid (e.g., Symbol)
-156. ``layout.heading_levels`` — Headings within the guidelines' number of levels
-157. ``layout.language`` — Spelling follows the required English variant (US or UK)
-158. ``layout.line_numbers`` — Lines numbered continuously
-159. ``layout.line_spacing`` — Text is double-spaced
-160. ``layout.margins`` — Page margins match the guidelines
-161. ``layout.page_numbers`` — Pages are numbered
-162. ``layout.page_size`` — Page size matches the guidelines (e.g., A4 or Letter)
-163. ``layout.section_balance`` — Space split between sections, figures, and equations is typical (AI conferences)
-164. ``layout.template`` — Uses the venue's Word template or LaTeX class (detected from the file)
+156. ``layout.density`` — Main-text pages are full and use the page limit (AI conferences)
+157. ``layout.font`` — Body font matches the guidelines
+158. ``layout.font_size`` — Body text size matches the guidelines
+159. ``layout.footnotes`` — No footnotes or endnotes where the guidelines forbid them
+160. ``layout.forbidden_fonts`` — No fonts the guidelines forbid (e.g., Symbol)
+161. ``layout.heading_levels`` — Headings within the guidelines' number of levels
+162. ``layout.heading_numbering`` — Manually numbered subsections are sequential
+163. ``layout.heading_spacing`` — Consistent spacing before Word headings of the same level
+164. ``layout.language`` — Spelling follows the required English variant (US or UK)
+165. ``layout.line_numbers`` — Lines numbered continuously
+166. ``layout.line_spacing`` — Text is double-spaced
+167. ``layout.margins`` — Page margins match the guidelines
+168. ``layout.page_numbers`` — Pages are numbered
+169. ``layout.page_size`` — Page size matches the guidelines (e.g., A4 or Letter)
+170. ``layout.section_balance`` — Space split between sections, figures, and equations is typical (AI conferences)
+171. ``layout.template`` — Uses the venue's Word template or LaTeX class (detected from the file)
 
 **Prose**
 
-165. ``prose.acronyms`` — Acronyms spelled out at first use
-166. ``prose.brackets`` — Brackets and quotes pair up
-167. ``prose.conventions`` — Abbreviations and compounds written one way (i.e., e.g., et al., vs., Fig.)
-168. ``prose.dashes`` — Hyphens, en dashes, em dashes, and quotes used as expected
-169. ``prose.double_spaces`` — No double spaces between words
-170. ``prose.heading_case`` — Headings of the same level capitalized one way
-171. ``prose.number_format`` — Statistics, units, and percent signs written one way
-172. ``prose.numbers`` — Numbers of 10 or more in digits, thousands grouped one way
-173. ``prose.punctuation_spacing`` — Spacing around punctuation
-174. ``prose.repeated_words`` — No accidentally doubled words (e.g., 'the the')
-175. ``prose.repetition`` — Varied word choice (no heavily repeated adjectives or adverbs)
-176. ``prose.serial_comma`` — Lists use the serial (Oxford) comma one way
-177. ``prose.significant`` — 'Significant' used only for statistical significance
-178. ``prose.spelling`` — Common misspellings (codespell)
-179. ``prose.spelling_variant`` — Spelling uses one English variant (US or UK)
-180. ``prose.usage`` — Agreement, contractions, and very long sentences
+172. ``prose.acronyms`` — Acronyms spelled out at first use
+173. ``prose.brackets`` — Brackets and quotes pair up
+174. ``prose.conventions`` — Abbreviations and compounds written one way (i.e., e.g., et al., vs., Fig.)
+175. ``prose.dashes`` — Hyphens, en dashes, em dashes, and quotes used as expected
+176. ``prose.double_spaces`` — No double spaces between words
+177. ``prose.heading_case`` — Headings of the same level capitalized one way
+178. ``prose.number_format`` — Statistics, units, and percent signs written one way
+179. ``prose.numbers`` — Numbers of 10 or more in digits, thousands grouped one way
+180. ``prose.punctuation_spacing`` — Spacing around punctuation
+181. ``prose.repeated_words`` — No accidentally doubled words (e.g., 'the the')
+182. ``prose.repetition`` — Varied word choice (no heavily repeated adjectives or adverbs)
+183. ``prose.serial_comma`` — Lists use the serial (Oxford) comma one way
+184. ``prose.significant`` — 'Significant' used only for statistical significance
+185. ``prose.spelling`` — Common misspellings (codespell)
+186. ``prose.spelling_variant`` — Spelling uses one English variant (US or UK)
+187. ``prose.usage`` — Agreement, contractions, and very long sentences
 
 **Rigor and reproducibility**
 
-181. ``rigor.cell_lines`` — Cell lines authenticated, tested for mycoplasma, and not known to be misidentified
-182. ``rigor.code_availability`` — Code behind the analysis is public, archived, licensed, and declares its environment
-183. ``rigor.data_accessions`` — GEO and BioProject accessions given in the manuscript are public
-184. ``rigor.design`` — Blinding, randomization, sample size, exclusions, and sex reported for animal and human studies
-185. ``rigor.rrids`` — Antibodies, cell lines, and organisms carry RRIDs that resolve
-186. ``rigor.statistics`` — Reported test statistics agree with their p values (statcheck)
-187. ``rigor.trial_registration`` — A clinical trial gives a trial registry ID
+188. ``rigor.cell_lines`` — Cell lines authenticated, tested for mycoplasma, and not known to be misidentified
+189. ``rigor.code_availability`` — Code behind the analysis is public, archived, licensed, and declares its environment
+190. ``rigor.data_accessions`` — GEO and BioProject accessions given in the manuscript are public
+191. ``rigor.design`` — Blinding, randomization, sample size, exclusions, and sex reported for animal and human studies
+192. ``rigor.rrids`` — Antibodies, cell lines, and organisms carry RRIDs that resolve
+193. ``rigor.statistics`` — Reported test statistics agree with their p values (statcheck)
+194. ``rigor.trial_registration`` — A clinical trial gives a trial registry ID
 
 .. END VALIDATION CHECK LIST
 
@@ -574,9 +581,10 @@ The passes at a glance
      - yes
      - ``--disable-consistency``
      - no
-   * - :ref:`Cover letter date and venue <vc-cover-letter>`
+   * - :ref:`Cover letter date, venue, title, and authors <vc-cover-letter>`
      - when a cover letter is attached
-     - ``--disable-cover_letter``
+     - ``--disable-cover_letter`` for date and venue, or
+       ``--disable-ai.cover_letter_title`` and ``--disable-ai.cover_letter_authors``
      - no
    * - :ref:`Abstract and front matter <vc-front-matter>`
      - yes
@@ -917,6 +925,12 @@ When the guidelines set a page layout (``manuscript`` in
   "American English" flags British forms; "Oxford" spelling flags American
   forms and *-ise*; "American or British, used consistently" flags a mixture.
 
+The ``layout.heading_numbering`` check applies across venues. It reads dotted
+numbers typed into Word heading paragraphs or LaTeX sectioning commands, such
+as ``2.1`` and ``2.3``. It warns about gaps, repeats, and backward jumps between
+sibling headings with the same numeric prefix. Each sequence starts at its
+first observed number. An intervening unnumbered sibling ends the sequence.
+
 How it measures depends on the file. A **PDF** (or LaTeX compiled to one) is
 read glyph by glyph: the body font is the most common size outside figures,
 text lines are glyphs grouped by baseline with page numbers, running heads, and
@@ -1181,8 +1195,8 @@ A mismatch is a warning.
 Cover letter
 ------------
 
-A cover letter tends to be reused from one submission to the next. When one is
-attached, two things are checked:
+A cover letter tends to be reused from one submission to the next. Validation
+checks the following when a letter is attached.
 
 - **Date**: the first date in the letterhead (before "Dear ...") is checked.
   A date more than 7 days old prompts a suggestion to update it
@@ -1197,6 +1211,12 @@ attached, two things are checked:
   "previously", "et al.") are skipped, and a one-word name only counts when
   capitalized. If the letter names neither this venue nor another one, an AI
   check (``ai.cover_letter_venue``) reads it to see who it is addressed to.
+- **Title and authors**. The reader checks compare the title
+  (``ai.cover_letter_title``) and full byline (``ai.cover_letter_authors``)
+  stated in the letter with the corresponding ``.sub`` fields. A mismatch
+  produces a warning. The author check includes the people listed and their
+  order. A signature alone leaves the byline check inapplicable, and a letter
+  that omits the title makes the title check inapplicable.
 
 .. _vc-front-matter:
 
@@ -1321,6 +1341,13 @@ Reference list
   rarely counted. A warning is raised when more than 15 references, or more
   than 80% of a list of at least 5, are self-citations. The passing note gives
   the count either way. With a ``.bib``, only the cited entries count.
+- **Numbered list runs 1 to n** (``bibliography.numbering``). The entry
+  numbers of a numbered reference list run 1, 2, ..., n: a warning names each
+  skipped number (shown as ranges, "[11]-[15]"), each number given to more
+  than one entry, and each entry out of sequence ("[3] (after [4])"). An entry
+  deleted without renumbering leaves every later citation pointing at the
+  wrong work, which the citations alone cannot show (the numbers they cite
+  still exist). LaTeX source is not checked, since BibTeX numbers the list.
 - **BibTeX entries** (``bibliography.entries``). Two entries with the same
   citation key (BibTeX keeps the first and drops the other; biber stops with
   an error), an entry with no key or no closing brace, a journal or conference
@@ -1675,7 +1702,8 @@ Some rules can only be judged by reading the files the way a person does: the
 lettering inside raster figures, a postal address on the title page, whether a
 table is an image, the free-text rules each venue's guidelines carry (the
 ``notes`` in ``manuscript_requirements.json``), spelling, grammar, and tense
-in the prose (``ai.prose``), whether every ``.sub``
+in the prose (``ai.prose``), formatting of literal software commands and
+function names (``ai.code_formatting``), whether every ``.sub``
 field agrees with the manuscript in meaning, and whether the references the
 registries could not confirm are real (``ai.unverified_references``; an agent
 that can search the web looks each one up, a model that cannot answers
@@ -1684,7 +1712,12 @@ really are (``ai.flagged_references``, which can lower a false positive to a
 warning), and whether the text makes claims that need a source but cite none
 (``ai.uncited_claims``: a statistic that is not the study's own result, an
 earlier study it describes, a quotation, a named dataset, model, or method;
-software and hardware named only as tools are at most suggestions). These are listed as **needs AI** unless one of these runs them:
+software and hardware named only as tools are at most suggestions), and
+whether each citation points to the work its sentence names
+(``ai.citation_targets``: "we fine-tuned BERT [12]" where [12] is a paper on
+residual networks, typically a list renumbered after an entry was added or
+removed, or a wrong ``.bib`` key; ``bibliography.uncited`` only shows that the
+cited number or key exists). These are listed as **needs AI** unless one of these runs them:
 
 - ``--ai``: one request to an LLM provider, whichever of
   ``ANTHROPIC_API_KEY``, ``OPENAI_API_KEY``, or ``GEMINI_API_KEY`` is set
@@ -1692,10 +1725,17 @@ software and hardware named only as tools are at most suggestions). These are li
   provider's SDK: ``pip install "paperpush[ai]"``.
 - An agent, with its own subscription and no API key: ``--ai-tasks FILE``
   writes the tasks (id, instructions, files to read) as JSON; the agent answers
-  each with ``pass``, ``fail``, ``unclear``, or ``not_applicable``; and
+  each with ``pass``, ``fail``, ``suggest``, ``unclear``, or ``not_applicable``; and
   ``--ai-results FILE`` merges its answers. The ``paperpush-validate`` Claude
   skill does exactly this, and the MCP server offers ``validation_ai_tasks`` and
   ``validate_subfile(ai_results=...)``.
+
+``ai.code_formatting`` suggests inline code for clear commands and functions in
+running text, or a code block for standalone examples. It also checks for mixed
+styling of the same command or function in comparable contexts. Consistent
+italics, bold, or quotation marks are accepted. The check needs formatting
+evidence. For Word, use an agent that can inspect the original document or
+supply a PDF, since ``--ai`` receives Word files as plain text.
 
 ``--reference-check-extended`` additionally queues three tasks for each cited
 reference: whether its abstract or paper supports the claims citing it, whether

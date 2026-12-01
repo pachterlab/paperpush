@@ -480,6 +480,20 @@ def test_only_archives_makes_no_api_call(tmp_path, monkeypatch):
     assert verdicts["ai.zip"]["status"] == "unclear" and not seen
 
 
+def test_code_formatting_requires_word_styles_but_other_tasks_can_read_word(tmp_path, monkeypatch):
+    path = tmp_path / "paper.docx"
+    path.touch()
+    seen = _fake_provider(monkeypatch, {"results": []})
+    venue = Venue(slug="j", name="J", fields=[Field(id="manuscript_file", label="Manuscript", type="file")])
+    task = ai_validate.code_formatting_task(venue, {"manuscript_file": str(path)})
+    prose = ai_validate.AiTask("ai.prose", "Prose", "Prose", "Proofread.", [str(path)])
+    assert task.files == [str(path)]
+    verdicts = ai_validate.run_api([task, prose], venue, ai_validate.AiOptions.api("anthropic", "m"))
+    assert verdicts[task.id]["status"] == "unclear"
+    assert seen["documents"] == ["paper.docx"]
+    assert task.id not in seen["instructions"]
+
+
 @pytest.mark.parametrize("bad", [{"foo": [{"id": "x", "status": "pass"}]}, [1, 2], {"x": ["pass"]}, {"results": [{"status": "pass"}]}])
 def test_malformed_results_are_refused(bad):
     with pytest.raises(ValueError):

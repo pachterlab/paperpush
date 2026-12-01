@@ -262,3 +262,67 @@ def test_citation_style_prose_mention_beside_numbered_citations(tmp_path):
     text = NUMBERED.replace("Models fail [3-4].", "As Smith (2021) and Lee et al. (2022) and Doe (2019) showed, models fail [3-4].")
     status, _, _ = _run(_md(tmp_path, text))["bibliography.citation_style"]
     assert status == report.PASSED
+
+
+# --- bibliography.numbering -----------------------------------------------------------------
+
+
+def _numbered(tmp_path: Path, numbers: list[int], marker: str = "{n}.") -> tuple[str, str, str]:
+    entries = "\n".join(f"{marker.format(n=n)} Doe, J. Thing number {n}. Nature {n}, 1 (2019)." for n in numbers)
+    text = f"Title\n\nIntroduction\n\nCells grow [1-9]. More [10-20].\n\nReferences\n\n{entries}\n"
+    return _run(_md(tmp_path, text))["bibliography.numbering"]
+
+
+def test_numbering_runs_one_to_n(tmp_path):
+    status, _, detail = _numbered(tmp_path, [1, 2, 3, 4, 5])
+    assert status == report.PASSED and detail == "5 references numbered 1 to 5, with no gaps or repeats"
+
+
+def test_numbering_gap(tmp_path):
+    status, message, _ = _numbered(tmp_path, [1, 2, 4, 5])
+    assert status == report.WARNING and "skips 1 number(s): [3]" in message
+
+
+def test_numbering_long_gap_is_one_range(tmp_path):
+    status, message, _ = _numbered(tmp_path, list(range(1, 11)) + list(range(16, 21)), "[{n}]")
+    assert status == report.WARNING and "skips 5 number(s): [11]-[15]" in message
+
+
+def test_numbering_first_entry_not_one(tmp_path):
+    status, message, _ = _numbered(tmp_path, [2, 3, 4])
+    assert status == report.WARNING and "skips 1 number(s): [1]" in message
+
+
+def test_numbering_repeat(tmp_path):
+    status, message, _ = _numbered(tmp_path, [1, 2, 2, 3, 4])
+    assert status == report.WARNING and "same number to more than one entry: [2]" in message
+    assert "skips" not in message
+
+
+def test_numbering_out_of_sequence(tmp_path):
+    status, message, _ = _numbered(tmp_path, [1, 2, 4, 3, 5])
+    assert status == report.WARNING and "1 entry out of sequence: [3] (after [4])" in message
+    assert "skips" not in message
+
+
+def test_numbering_ignores_a_year_opening_a_line(tmp_path):
+    # NUMBERED has "2017." on a line of its own inside entry 3.
+    status, _, _ = _run(_md(tmp_path, NUMBERED))["bibliography.numbering"]
+    assert status == report.PASSED
+
+
+def test_numbering_not_applicable_to_author_year_or_tex(tmp_path):
+    author_year = "Body (Doe, 2019).\n\nReferences\n\nDoe, J. (2019). A thing. Nature, 1, 2.\nLee, B. (2020). Another. Cell, 3, 4.\n"
+    assert _run(_md(tmp_path, author_year))["bibliography.numbering"][0] == report.NOT_APPLICABLE
+    tex = tmp_path / "ms.tex"
+    tex.write_text("\\documentclass{article}\\begin{document}A \\cite{a}.\\begin{thebibliography}{9}\\bibitem{a} Doe. A.\\end{thebibliography}\\end{document}\n", encoding="utf-8")
+    assert _run(tex)["bibliography.numbering"][0] == report.NOT_APPLICABLE
+
+
+def test_numbering_ignores_a_wrapped_doi_prefix(tmp_path):
+    # Springer's kerned DOIs wrap as "10. 1007/ ..." at the start of a line.
+    entries = "\n".join(f"{n}. Doe, J. Thing number {n}. Pediatr Radiol {n}:1 (2021). https:// doi. org/" + ("\n10. 1007/ s00247- 021- 05195-5" if n == 7 else "") for n in range(1, 13))
+    text = f"Title\n\nIntroduction\n\nCells grow [1-12].\n\nReferences\n\n{entries}\n"
+    results = _run(_md(tmp_path, text))
+    assert results["bibliography.numbering"][0] == report.PASSED
+    assert results["bibliography.uncited"][0] == report.PASSED

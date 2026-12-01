@@ -26,14 +26,14 @@ import logging
 import re
 import statistics
 import xml.etree.ElementTree as ET
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import document
 from .database import Field, Venue
 from .requirements import ManuscriptRequirements, get_requirements, resolve
-from .validate import LIKELY_ERROR, WARNING, Checks, Issue, NotApplicable, Outcome, Unchecked
+from .validate import LIKELY_ERROR, SUGGESTION, WARNING, Checks, Issue, NotApplicable, Outcome, Unchecked
 
 logger = logging.getLogger(__name__)
 
@@ -716,6 +716,8 @@ def _issue(field: Field, message: str) -> Issue:
 
 
 def run_checks(checks: Checks, venue: Venue, values: dict[str, str]) -> None:
+    checks.run("layout.heading_numbering", "Manually numbered subsections are sequential", LAYOUT, _heading_numbering_check, venue, values)
+    checks.run("layout.heading_spacing", "Consistent spacing before Word headings of the same level", LAYOUT, _heading_spacing_check, venue, values)
     base = get_requirements(venue.slug)
     if base is None:
         return
@@ -778,6 +780,212 @@ _TEX_DEPTH = {"chapter": 0, "section": 1, "subsection": 2, "subsubsection": 3, "
 # PLOS-style supporting-information captions are \paragraph*{S1 Fig. ...}, not headings.
 _SI_CAPTION = re.compile(r"^\s*S\d+\s+(?:Fig|Figure|Table|Appendix|File|Text|Dataset|Data|Video|Movie|Checklist)\b", re.IGNORECASE)
 _MD_HEADING = re.compile(r"^(#{1,6})\s+\S", re.MULTILINE)
+_WORD_INLINE_OBJECTS = {f"{_W}{tag}" for tag in ("drawing", "pict", "object", "fldChar", "fldSimple")}
+_SUBSECTION_NUMBER = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)+)[.:]?(?:[\s~]|$)")
+
+
+def _word_body_paragraphs(doc: document.Document):
+    """Read the body with each paragraph's style, inherited properties, and heading level."""
+    root = safe_xml(doc.docx_part("word/document.xml"))
+    body = root.find(f"{_W}body") if root is not None else None
+    if body is None:
+        return None
+    styles_root = safe_xml(doc.docx_part("word/styles.xml"))
+    styles = {}
+    default_style = "Normal"
+    defaults = None
+    if styles_root is not None:
+        defaults = styles_root.find(f"{_W}docDefaults/{_W}pPrDefault/{_W}pPr")
+        for style in styles_root.findall(f"{_W}style"):
+            if style.get(f"{_W}type") != "paragraph":
+                continue
+            sid = style.get(f"{_W}styleId", "")
+            styles[sid] = style
+            if style.get(f"{_W}default") in ("1", "true"):
+                default_style = sid
+
+    def value(node, child: str) -> str | None:
+        element = node.find(f"{_W}{child}") if node is not None else None
+        return element.get(f"{_W}val") if element is not None else None
+
+    def properties(ppr, sid: str | None):
+        yield ppr
+        seen = set()
+        while sid in styles and sid not in seen:
+            seen.add(sid)
+            style = styles[sid]
+            yield style.find(f"{_W}pPr")
+            sid = value(style, "basedOn")
+        yield defaults
+
+    def info(para):
+        ppr = para.find(f"{_W}pPr")
+        sid = value(ppr, "pStyle") or default_style
+        props = [p for p in properties(ppr, sid) if p is not None]
+        outline = next((v for p in props if (v := value(p, "outlineLvl")) is not None), None)
+        style_name = value(styles.get(sid), "name") or sid
+        match = re.fullmatch(r"heading\s*([1-9])", style_name, re.IGNORECASE)
+        level = None
+        if outline is not None:
+            if len(outline) == 1 and outline in "012345678":
+                level = int(outline) + 1
+        elif match:
+            level = int(match[1])
+        return sid, props, level
+
+    return ((node, info(node) if node.tag == f"{_W}p" else None) for node in body)
+
+
+def _word_heading_gaps(doc: document.Document) -> dict[tuple[int, str], list[tuple[str, int, float | None]]] | None:
+    """Group comparable heading gaps by level and the preceding body paragraph's style."""
+    paragraphs = _word_body_paragraphs(doc)
+    if paragraphs is None:
+        return None
+
+    def enabled(props, key: str) -> bool:
+        for prop in props:
+            node = prop.find(f"{_W}{key}")
+            if node is not None:
+                return node.get(f"{_W}val") not in ("0", "false", "off")
+        return False
+
+    def points(props, side: str) -> float | None:
+        settings = {}
+        for prop in reversed(props):
+            spacing = prop.find(f"{_W}spacing")
+            if spacing is not None:
+                settings.update(spacing.attrib)
+        if settings.get(f"{_W}{side}Autospacing") in ("1", "true", "on"):
+            return None
+        lines = settings.get(f"{_W}{side}Lines")
+        if lines is not None:
+            return 0.0 if lines == "0" else None
+        return _twips(settings.get(f"{_W}{side}", "0"))
+
+    groups = defaultdict(list)
+    previous = None
+    blanks = 0
+    for para, info in paragraphs:
+        if info is None:
+            previous, blanks = None, 0
+            continue
+        sid, props, level = info
+        breaks = any(b.get(f"{_W}type") in ("page", "column") for b in para.iter(f"{_W}br"))
+        section_break = para.find(f"{_W}pPr/{_W}sectPr") is not None
+        objects = any(node.tag in _WORD_INLINE_OBJECTS for node in para.iter())
+        if breaks or section_break or objects or enabled(props, "pageBreakBefore"):
+            previous, blanks = None, 0
+            continue
+        title = "".join(t.text or "" for t in para.iter(f"{_W}t")).strip()
+        if not title:
+            blanks += 1
+            continue
+        if level is not None and previous is not None:
+            prev_sid, prev_props = previous
+            before, after = points(props, "before"), points(prev_props, "after")
+            contextual = sid == prev_sid and (enabled(props, "contextualSpacing") or enabled(prev_props, "contextualSpacing"))
+            if not contextual and before is not None and after is not None:
+                # Adjacent paragraphs use the larger setting. With blanks, compare
+                # their count and leave the resulting point gap unspecified.
+                groups[level, prev_sid].append((title, blanks, None if blanks else max(before, after)))
+        previous = (sid, props) if level is None else None
+        blanks = 0
+    return groups
+
+
+def _heading_spacing_check(venue: Venue, values: dict[str, str]) -> Outcome:
+    issues = []
+    compared = 0
+    unreadable = []
+    for field, path in _manuscripts(venue, values):
+        if path.suffix.lower() != ".docx":
+            continue
+        groups = _word_heading_gaps(document.get(path))
+        if groups is None:
+            unreadable.append(path.name)
+            continue
+        for (level, _), headings in groups.items():
+            if len(headings) < 2:
+                continue
+            compared += len(headings)
+            if len({(blanks, points) for _, blanks, points in headings}) > 1:
+                items = tuple(
+                    f"“{title}” ({blanks} blank {'paragraph' if blanks == 1 else 'paragraphs'})"
+                    if points is None else f"“{title}” ({points:g} pt of paragraph spacing)"
+                    for title, blanks, points in headings
+                )
+                issues.append(Issue(SUGGESTION, field.id, f"{path.name}: spacing before level {level} headings varies: {', '.join(items)}", items=items))
+    if unreadable and not compared:
+        raise Unchecked(f"could not read Word paragraphs in {', '.join(unreadable)}")
+    if not compared:
+        raise NotApplicable("found no comparable Word headings of the same level")
+    return Outcome(issues, f"compared spacing before {compared} Word heading(s)")
+
+
+def _headings_for_numbering(doc: document.Document) -> list[tuple[int, str]] | None:
+    if doc.is_tex:
+        source = doc.tex_source
+        if source is None:
+            return None
+        body = source.split(r"\begin{document}", 1)[-1].split(r"\end{document}", 1)[0]
+        return [(_TEX_DEPTH[cmd], title) for cmd, title in _TEX_HEADING.findall(body) if not _SI_CAPTION.match(title)]
+
+    paragraphs = _word_body_paragraphs(doc)
+    if paragraphs is None:
+        return None
+    headings = []
+    for para, info in paragraphs:
+        if info is None or (level := info[2]) is None:
+            continue
+        prefix = []
+        for node in para.iter():
+            # A field may contain cached generated text. Only read text before it.
+            if node.tag in (f"{_W}fldChar", f"{_W}fldSimple"):
+                break
+            if node.tag == f"{_W}t":
+                prefix.append(node.text or "")
+            elif node.tag == f"{_W}tab":
+                prefix.append("\t")
+        headings.append((level, "".join(prefix)))
+    return headings
+
+
+def _heading_numbering_check(venue: Venue, values: dict[str, str]) -> Outcome:
+    issues = []
+    compared = 0
+    unreadable = []
+    for field, path in _manuscripts(venue, values):
+        doc = document.get(path)
+        if not (doc.is_docx or doc.is_tex):
+            continue
+        headings = _headings_for_numbering(doc)
+        if headings is None:
+            unreadable.append(path.name)
+            continue
+        previous = {}
+        for level, title in headings:
+            # A higher-level heading ends the sequence under its previous sibling.
+            previous = {rank: number for rank, number in previous.items() if rank <= level}
+            prior = previous.pop(level, None)
+            match = _SUBSECTION_NUMBER.match(title)
+            if not match:
+                continue
+            number = match[1]
+            parent, _, last = number.rpartition(".")
+            index = int(last)
+            previous[level] = (parent, index)
+            if prior is None or prior[0] != parent:
+                continue
+            compared += 1
+            expected = prior[1] + 1
+            if index != expected:
+                issues.append(_issue(field, f"{path.name}: expected {parent}.{expected} after subsection {parent}.{prior[1]}, found {number}"))
+    if unreadable and not compared:
+        raise Unchecked(f"could not read headings in {', '.join(unreadable)}")
+    if not compared:
+        raise NotApplicable("found no consecutive manually numbered subsections under the same parent in Word or LaTeX")
+    issues.extend(Issue(WARNING, "", f"could not read headings in {name}", unchecked=True) for name in unreadable)
+    return Outcome(issues, f"compared {compared} pair(s) of manually numbered subsections")
 
 
 def _markdown_source(doc: document.Document) -> str:

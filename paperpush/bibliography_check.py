@@ -33,6 +33,12 @@
   :data:`MAX_SELF_CITATION_SHARE` of a list of at least
   :data:`MIN_REFERENCES_FOR_SHARE`, are self-citations.
 
+* ``bibliography.numbering`` -- a numbered reference list runs 1, 2, ..., n:
+  no number skipped, none listed twice, none out of sequence. A skipped
+  number usually means an entry was deleted without renumbering, so every
+  later citation may point one entry off. LaTeX source is not checked, since
+  BibTeX numbers the list itself.
+
 * ``bibliography.entries`` -- the ``.bib`` files themselves: duplicate
   citation keys, entries with no key or no closing brace, journal and
   conference entries with no title or author, and one arXiv preprint under two
@@ -216,16 +222,91 @@ _MAX_NUMBER_GAP = 3
 NUMBERED_START_WITHIN = 600
 
 
+# What follows "10." when a wrapped DOI's prefix opens a line: its registrant and slash ("10. 1007/
+# s00247-..." in Springer's kerned text). Such a marker is no entry.
+_DOI_REST = re.compile(r"\d{4,9}\s?/")
+
+
+def _entry_marks(marks: list[re.Match[str]]) -> list[re.Match[str]]:
+    """``marks`` without the ones that open the rest of a wrapped DOI."""
+    return [m for m in marks if not _DOI_REST.match(m.string, m.end())]
+
+
 def _sequential(marks: list[re.Match[str]]) -> list[re.Match[str]]:
     """The markers that count up from 1, skipping ones that cannot be the next entry (a year opening a line)."""
     out: list[re.Match[str]] = []
     last = 0
-    for m in marks:
+    for m in _entry_marks(marks):
         n = int(m.group(1))
         if last < n <= last + _MAX_NUMBER_GAP:
             out.append(m)
             last = n
     return out
+
+
+# How far back a marker may sit behind the last entry number and still be read as a repeated or
+# misplaced entry ("[12]" after "[13]"). A number further back is more likely a volume or page
+# opening a wrapped line than an entry out of place.
+_MAX_NUMBER_BACKSTEP = 5
+
+
+@dataclass
+class Numbering:
+    """What is wrong with a numbered reference list's own numbers (``bibliography.numbering``)."""
+
+    count: int  # entries read
+    last: int  # highest entry number read
+    missing: list[int]
+    repeated: list[int]
+    misplaced: list[tuple[int, int]]  # (number, the number listed before it)
+
+    @property
+    def ok(self) -> bool:
+        return not (self.missing or self.repeated or self.misplaced)
+
+
+def numbering(marks: list[re.Match[str]]) -> Numbering:
+    """Read the entry numbers of a list from every marker in it, the way a reader would.
+
+    Like :func:`_sequential`, a marker more than :data:`_MAX_NUMBER_GAP` past the
+    last number is taken for a year or page -- unless the next marker continues
+    from it, which makes it an entry after a run of skipped numbers. A marker
+    at or just behind the last number is a repeated or misplaced entry.
+    """
+    accepted: list[int] = []
+    repeated: list[int] = []
+    misplaced: list[tuple[int, int]] = []
+    last = 0
+    marks = _entry_marks(marks)
+    for i, m in enumerate(marks):
+        n = int(m.group(1))
+        if last < n <= last + _MAX_NUMBER_GAP:
+            accepted.append(n)
+            last = n
+        elif n > last + _MAX_NUMBER_GAP:
+            following = int(marks[i + 1].group(1)) if i + 1 < len(marks) else None
+            if last and following == n + 1:
+                accepted.append(n)
+                last = n
+        elif last and n >= max(1, last - _MAX_NUMBER_BACKSTEP):
+            if n in accepted or n in (x for x, _ in misplaced):
+                repeated.append(n)
+            else:
+                misplaced.append((n, last))
+    present = set(accepted) | {n for n, _ in misplaced}
+    missing = [n for n in range(1, last + 1) if n not in present]
+    return Numbering(len(accepted) + len(misplaced), last, missing, sorted(set(repeated)), misplaced)
+
+
+def _ranges(numbers: list[int]) -> list[str]:
+    """``[3, 4, 5, 9]`` as ``["[3]-[5]", "[9]"]``."""
+    out: list[list[int]] = []
+    for n in numbers:
+        if out and out[-1][1] == n - 1:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return [f"[{a}]" if a == b else f"[{a}]-[{b}]" for a, b in out]
 
 
 def _entries(tail: str, marks: list[re.Match[str]]) -> list[tuple[str, str]]:
@@ -765,6 +846,7 @@ def run_checks(checks: Checks, venue: Venue, values: dict[str, str]) -> None:
     checks.run("bibliography.uncited", "Every reference is cited, and every citation has a reference", REFERENCES, _uncited_check, venue, values)
     checks.run("bibliography.citation_style", "In-text citations match the reference list's style (numbered or author-year)", REFERENCES, _citation_style_check, venue, values)
     checks.run("bibliography.self_citations", "Self-citations within limits (at most 15, and at most 80% of references)", REFERENCES, _self_citation_check, venue, values)
+    checks.run("bibliography.numbering", "Numbered reference list runs 1 to n, with no number skipped, repeated, or out of sequence", REFERENCES, _numbering_check, venue, values)
     checks.run("bibliography.entries", "BibTeX entries are complete, closed, and have unique keys, and no work is listed twice", REFERENCES, _bib_entries_check, venue, values)
 
 
@@ -837,6 +919,41 @@ def _uncited_check(venue: Venue, values: dict[str, str]) -> Outcome:
     if bib.printed_only_cited:
         return Outcome(issues, f"{len(bib.cited & set(defined))} cited keys, all in the .bib (BibTeX prints only cited entries)")
     return Outcome(issues, f"all {len(bib.refs)} references cited{via}")
+
+
+def _numbering_check(venue: Venue, values: dict[str, str]) -> Outcome:
+    """Whether a numbered reference list's own numbers run 1..n (``bibliography.numbering``)."""
+    field, path = _manuscripts(venue, values)[0]
+    doc = document.get(path)
+    if doc.is_tex and doc.tex_source is not None and _tex_bibliography(path, doc.tex_source) is not None:
+        raise NotApplicable(f"{path.name} is LaTeX source: BibTeX numbers its reference list")
+    bib = read_bibliography(path)
+    if bib is None:
+        raise Unchecked(f"could not find the reference list in {path.name}")
+    if bib.mode != "numbered":
+        raise NotApplicable(f"the reference list of {path.name} is not numbered")
+    parts = _split(doc.text or "")
+    if parts is None:
+        raise Unchecked(f"could not isolate the reference list in {path.name}")
+    tail = parts[1]
+    # The marker style the list was read with: the one that gives the longer run from 1.
+    pattern = max((_BRACKET_MARK, _LINE_MARK), key=lambda p: len(_sequential(list(p.finditer(tail)))))
+    found = numbering(list(pattern.finditer(tail)))
+    if found.ok:
+        return Outcome([], f"{found.count} references numbered 1 to {found.last}, with no gaps or repeats")
+    issues: list[Issue] = []
+    where = f"the numbered reference list of {path.name}"
+    advice = "; renumber the list and check that each citation still points to the right entry"
+    if found.missing:
+        shown = _ranges(found.missing)
+        issues.append(Issue(WARNING, field.id, f"{where} skips {len(found.missing)} number(s): {_list(shown)} (an entry deleted without renumbering leaves every later citation pointing at the wrong work){advice}", items=tuple(shown[:MAX_EXAMPLES])))
+    if found.repeated:
+        shown = [f"[{n}]" for n in found.repeated]
+        issues.append(Issue(WARNING, field.id, f"{where} gives the same number to more than one entry: {_list(shown)}{advice}", items=tuple(shown[:MAX_EXAMPLES])))
+    if found.misplaced:
+        shown = [f"[{n}] (after [{before}])" for n, before in found.misplaced]
+        issues.append(Issue(WARNING, field.id, f"{where} lists {len(shown)} entr{'y' if len(shown) == 1 else 'ies'} out of sequence: {_list(shown)}{advice}", items=tuple(shown[:MAX_EXAMPLES])))
+    return Outcome(issues)
 
 
 # Fewer citations of the other style than this are not enough to call the text's style.

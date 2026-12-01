@@ -269,3 +269,37 @@ def test_uncited_claims_task_is_queued_by_default(tmp_path):
     task = next(t for t in checks.ai_tasks if t.id == "ai.uncited_claims")
     assert task.files == [str(path)]
     assert "University of Bremen" in task.instructions
+
+
+# --- citation targets -----------------------------------------------------------------------
+
+
+def _targets(tmp_path, name, text, extra=None):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    for other, content in (extra or {}).items():
+        (tmp_path / other).write_text(content, encoding="utf-8")
+    venue = Venue(slug="review_test", name="Review Test", fields=[Field(id="manuscript_file", label="Manuscript", type="file")])
+    checks = Checks()
+    reference_review.run_checks(checks, venue, {"manuscript_file": str(path)})
+    return path, next((t for t in checks.ai_tasks if t.id == "ai.citation_targets"), None)
+
+
+def test_citation_targets_task_for_a_numbered_list(tmp_path):
+    path, task = _targets(tmp_path, "paper.md", "Introduction\n\nWe fine-tuned BERT [2] on cells [1].\n\nReferences\n\n1. Doe, J. Cells. Nature 1, 2 (2024).\n2. He, K. Deep residual learning. CVPR (2016).\n")
+    assert task is not None and task.files == [str(path)]
+    assert "entry with that number" in task.instructions
+    assert "bibliography.uncited" in task.instructions  # leaves missing entries to the deterministic check
+
+
+def test_citation_targets_task_attaches_the_bib(tmp_path):
+    tex = "\\documentclass{article}\\begin{document}BERT \\cite{he2016}.\\bibliography{refs}\\end{document}\n"
+    bib = "@inproceedings{he2016, title={Deep residual learning}, author={He, K.}, year={2016}}\n"
+    path, task = _targets(tmp_path, "paper.tex", tex, {"refs.bib": bib})
+    assert task is not None and task.files == [str(path), str(tmp_path / "refs.bib")]
+    assert "\\cite-family" in task.instructions
+
+
+def test_citation_targets_not_queued_without_a_reference_list(tmp_path):
+    _, task = _targets(tmp_path, "paper.md", "Introduction\n\nNo references here.\n")
+    assert task is None

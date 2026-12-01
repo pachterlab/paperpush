@@ -121,3 +121,22 @@ def test_ai_suggest_verdict_is_recorded_as_a_suggestion():
     (result,) = [r for r in checks.results if r.id == "ai.prose"]
     assert result.status == report.SUGGESTION and result.source == "ai"
     assert result.issues[0].is_suggestion
+
+
+def test_code_formatting_is_queued_and_advisory(tmp_path):
+    from paperpush.database import Field, Venue
+    from paperpush.subfile import SubFile
+    from paperpush.validate import validate_report
+
+    path = tmp_path / "paper.md"
+    path.write_text("We called the read_csv function.", encoding="utf-8")
+    venue = Venue(slug="general", name="General", fields=[Field(id="manuscript_file", label="Manuscript", type="file")])
+    submission = SubFile(venue=venue.slug, values={"manuscript_file": str(path)})
+    check_id = ai_validate.CODE_FORMATTING_ID
+    pending = validate_report(submission, venue, ai_only=True, enable=[check_id])
+    assert [(task.id, task.files) for task in pending.ai_tasks] == [(check_id, [str(path)])]
+
+    verdict = ai_validate.AiOptions.from_results([{"id": check_id, "status": "fail", "details": "Format read_csv as inline code."}], "test")
+    merged = validate_report(submission, venue, ai_only=True, enable=[check_id], ai=verdict)
+    assert not merged.warnings
+    assert any(issue.check == check_id for issue in merged.suggestions)

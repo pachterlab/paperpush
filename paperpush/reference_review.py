@@ -113,12 +113,8 @@ def _density(venue: Venue, values: dict[str, str]) -> Outcome:
     return Outcome([], f"{count} citation occurrences in {words} words ({count / words * 1000:.1f} per 1,000 words); no universal density threshold applies")
 
 
-def _extended_tasks(checks: Checks, venue: Venue, values: dict[str, str]) -> None:
-    try:
-        _, path, bib = _source(venue, values)
-    except (NotApplicable, Unchecked):
-        return
-    refs = _printed_refs(bib)
+def _reference_files(path: Path) -> list[str]:
+    """The manuscript, and for LaTeX source the ``.bib`` files it names (its citations' keys resolve there)."""
     files = [str(path)]
     if path.suffix.lower() == ".tex":
         from .bibliography_check import _BIB_NAMES, _keys
@@ -129,6 +125,16 @@ def _extended_tasks(checks: Checks, venue: Venue, values: dict[str, str]) -> Non
                 candidate = path.parent / (name if name.lower().endswith(".bib") else name + ".bib")
                 if candidate.is_file():
                     files.append(str(candidate))
+    return files
+
+
+def _extended_tasks(checks: Checks, venue: Venue, values: dict[str, str]) -> None:
+    try:
+        _, path, bib = _source(venue, values)
+    except (NotApplicable, Unchecked):
+        return
+    refs = _printed_refs(bib)
+    files = _reference_files(path)
     for index, ref in enumerate(refs, 1):
         if bib.cited is not None and ref.key not in bib.cited:
             continue
@@ -182,11 +188,54 @@ def uncited_claims_task(venue: Venue, values: dict[str, str]):
     return AiTask(id=UNCITED_CLAIMS_ID, title=UNCITED_CLAIMS_TITLE, category="References", instructions=_UNCITED_CLAIMS, files=files)
 
 
+CITATION_TARGETS_ID = "ai.citation_targets"
+# How a citation finds its entry, by the reference list's style.
+_RESOLVE = {
+    "numbered": "A citation is a number in brackets or superscript ('[12]', '[3-5]', '¹²'); it points to the entry with that number in the reference list.",
+    "keys": "A citation is a \\cite-family command ('\\cite{smith2020}', '\\citep{a,b}'); each key points to the \\bibitem or .bib entry with that key (any .bib files the source names are attached).",
+    "labels": "A citation is an alphabetic label in brackets ('[Smi20]', '[BMR+20]'); it points to the entry with that label in the reference list.",
+    "author-year": "A citation names an author and year ('Smith et al., 2020', 'Smith and Lee (2020)'); it points to the entry with that first author and year.",
+}
+_CITATION_TARGETS = (
+    "{resolve} Check that each citation points to the work the text means. Read the body text, figure legends, and tables (not the reference list itself), and for "
+    "every citation whose sentence says something checkable about the cited work, look up the entry it points to and confirm that the entry is that work. "
+    "Checkable means the sentence names the work's authors ('Smith et al. [12] showed', 'as Lee and Kim found [4]'), a named method, model, tool, dataset, "
+    "database, or software ('BERT [12]', 'aligned with STAR [8]', 'the UK Biobank [3]'), a year ('a 2015 survey [7]'), a kind of work ('a meta-analysis [9]', "
+    "'a recent review [5]'), or a specific finding or number plainly tied to one paper. A mismatch is an entry that is plainly a different work: other "
+    "authors, another method or dataset, another year, a different kind of work, or a subject unrelated to what the sentence says it reports. "
+    "It typically comes from a list renumbered after an entry was added or removed (often several citations in a row are off by one), or from a wrong .bib key. "
+    "Report 'fail' listing each mismatch (up to 15, the clearest first) as: the section or page, a short quote with the citation, what the sentence names, "
+    "and what the entry it points to actually is (for example: 'Methods: 'we fine-tuned BERT [12]' -- [12] is He et al. 2016, Deep residual learning'); "
+    "when one entry nearby is plainly the intended work, name it. If several mismatches are off by the same amount, say so. "
+    "Report 'suggest' only for borderline cases, where the entry's subject seems unrelated to the sentence but nothing named settles it. "
+    "Do not report: a citation whose sentence names nothing checkable (a general claim followed by a citation); a citation of an entry that does not "
+    "exist, or an entry never cited (bibliography.uncited reports those); whether the source supports the claim (ai.reference_source does that, with "
+    "--reference-check-extended); or the format of the entries. Report 'pass' when you checked every citation with something checkable and found no "
+    "mismatch, saying how many you checked; 'not_applicable' if the text cites nothing."
+)
+
+
+def citation_targets_task(venue: Venue, values: dict[str, str]):
+    """The AI task for what matching numbers cannot show: a citation that points to the wrong entry."""
+    from .requirements_check import manuscript_files
+
+    files = manuscript_files(venue, values)
+    if not files:
+        return None
+    _, path = files[0]
+    bib = read_bibliography(path)
+    if bib is None or not bib.refs:
+        return None
+    instructions = _CITATION_TARGETS.format(resolve=_RESOLVE.get(bib.mode, _RESOLVE["numbered"]))
+    # Literal id and title: scripts/gen_validation_check_count.py reads them from the source.
+    return AiTask(id="ai.citation_targets", title="Each citation points to the work its sentence names (right number, right key)", category="References", instructions=instructions, files=_reference_files(path))
+
+
 def run_checks(checks: Checks, venue: Venue, values: dict[str, str]) -> None:
     checks.run("bibliography.age", "Share of references more than 10 years old", "References", _age, venue, values)
     checks.run("bibliography.density", "Citation density (citations per 1,000 words), reported for information", "References", _density, venue, values)
     if checks.options.get("reference_check_extended"):
         _extended_tasks(checks, venue, values)
-    task = uncited_claims_task(venue, values)
-    if task is not None:
-        checks.needs_ai(task)
+    for task in (uncited_claims_task(venue, values), citation_targets_task(venue, values)):
+        if task is not None:
+            checks.needs_ai(task)

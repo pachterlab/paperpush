@@ -47,6 +47,7 @@ logger = logging.getLogger(__name__)
 CRITICAL_AI_TASKS = frozenset({"ai.unverified_references", "ai.flagged_references", "ai.template", "ai.rigor.trial_registration", "ai.details.ethics", "ai.anonymity"})
 
 VERDICTS = ("pass", "fail", "suggest", "unclear", "not_applicable")
+CODE_FORMATTING_ID = "ai.code_formatting"
 
 _SYSTEM = "You are a meticulous pre-submission checker for academic manuscripts. You are given " "the files of one submission and a list of checks. For each check, read the files it " "names and decide: 'pass' if the submission meets it, 'fail' if it does not, " "'suggest' if nothing is wrong but you have points of style the author could defensibly leave as they are, " "'not_applicable' if the check does not apply to this submission, or 'unclear' if the " "files do not let you decide. Judge only from the files; do not assume. For 'fail', " "'details' must say exactly what is wrong and where (file, page, figure, panel) so the " "author can fix it; when you find several separate problems, number them '1) ... 2) ...' " "so each is listed on its own line; for 'pass', say briefly what you verified. Quote short evidence."
 
@@ -286,10 +287,98 @@ def _role_paths_for_field(field, values: dict[str, str]) -> list[str]:
     return [str(p) for p in _existing(_paths(field, values))]
 
 
+def cover_letter_tasks(venue: Venue, values: dict[str, str]) -> list[AiTask]:
+    """Compare the cover letter with the title and named authors in the .sub."""
+    from .validate import _author_name, parse_authors
+
+    files = list(dict.fromkeys(_role_paths(venue, values, "cover_letter")))
+    if not files:
+        return []
+    tasks = []
+    title = values.get("title", "").strip()
+    if title:
+        tasks.append(
+            AiTask(
+                id="ai.cover_letter_title",
+                title="Manuscript title in the cover letter matches the .sub",
+                category="Cover letter",
+                instructions=(
+                    "In each cover letter, identify every phrase explicitly presented as the title of the submitted manuscript. "
+                    "Ignore titles of other works and descriptions of the manuscript's topic. Compare the title word for word "
+                    "with the .sub value below, allowing typography, line wrapping, and surrounding quotation marks. "
+                    "Report 'fail' for any mismatch and quote the differing text with its filename. "
+                    "Report 'unclear' if a letter cannot be read or the title cannot be identified reliably, unless a mismatch is verified. "
+                    "Return 'not_applicable' if no letter states the manuscript title. Otherwise return 'pass' for matching titles "
+                    "and identify any letters that omit the title.\n\n"
+                    f"--- Manuscript title in the .sub ---\n{title}"
+                ),
+                files=files,
+            )
+        )
+    author_field = next((f for f in venue.fields if f.type == "authorlist" and values.get(f.id, "").strip()), None)
+    if author_field is None:
+        return tasks
+    names = [_author_name(author) for author in parse_authors(values[author_field.id], author_field.fields)]
+    if not names or not all(names):
+        return tasks
+    byline = "\n".join(names)
+    tasks.append(
+        AiTask(
+            id="ai.cover_letter_authors",
+            title="Manuscript author list in the cover letter matches the .sub",
+            category="Cover letter",
+            instructions=(
+                "In each cover letter, identify any list presented as the full author list of the submitted manuscript. "
+                "Ignore signatures, corresponding-author contact details, citations, and mentions that give only a subset of authors. "
+                "Compare the people and their order with the .sub list below. Allow initials or other spelling variants only "
+                "when the identity is clear. Report 'fail' for any missing, extra, different, or reordered authors in an explicit "
+                "byline and cite the filename and evidence. Report 'unclear' if a letter cannot be read or the comparison is ambiguous, "
+                "unless a mismatch is verified. Return 'not_applicable' if no letter presents the full author list. "
+                "Otherwise return 'pass' for matching bylines and identify any letters that omit the byline.\n\n"
+                f"--- Manuscript authors in the .sub, in order ---\n{byline}"
+            ),
+            files=files,
+        )
+    )
+    return tasks
+
+
+def code_formatting_task(venue: Venue, values: dict[str, str]) -> AiTask:
+    return AiTask(
+        id=CODE_FORMATTING_ID,
+        title="Commands and function names are distinguishable and styled consistently",
+        category="Prose",
+        instructions=(
+            "Read the manuscript prose with its typography or source markup intact. For PDFs inspect the rendered page or font spans; "
+            "for Word inspect the original run and paragraph styles. Flattened text cannot show that a span is unformatted. "
+            "Judge each manuscript version on its own and do not count the same finding twice.\n"
+            "Find literal software commands, command invocations, and function or method names, including single mentions and names "
+            "that are plain throughout. Use nearby wording and syntax to verify that each mention refers to code. Ignore package and "
+            "tool names used only to name the software, ordinary words, mathematical functions, method names used only as names of "
+            "algorithms, LaTeX markup used to typeset the manuscript, and incidental occurrences in URLs, paths, reference entries, "
+            "or quoted external material.\n"
+            "Suggest formatting clear, unmarked mentions as inline code, or using a code block for a standalone multi-line command "
+            "or example. When comparable mentions of the same command or function use different styles (including plain text), "
+            "suggest matching the established style. Accept consistently used quotes, bold, italics, or other clear styling. "
+            "Using inline code in prose and a code block for a standalone example is consistent. Whole headings or paragraphs "
+            "styled alike do not distinguish code.\n"
+            "Report only high-confidence findings as 'suggest'. Group repeats, giving a filename, page or section, a short quote, "
+            "and the change for each; cite two locations for an inconsistency. Never use 'fail'. Skip ambiguous mentions. "
+            "Return 'unclear' when you cannot verify formatting and found no verified issue, 'not_applicable' if you can inspect "
+            "the manuscript and it contains no literal commands or functions, or 'pass' if the relevant mentions are clearly styled consistently."
+        ),
+        files=list(dict.fromkeys(_role_paths(venue, values, "manuscript"))),
+    )
+
+
 def all_tasks(checks, venue: Venue, values: dict[str, str]) -> list[AiTask]:
-    """Every AI task for this submission: the ones the checks queued, then the guideline ones."""
+    """Every AI task for this submission, including the ones the manuscript stages queued."""
+    tasks = [*checks.ai_tasks, *guideline_tasks(venue, values), *cover_letter_tasks(venue, values)]
+    formatting = code_formatting_task(venue, values)
+    if formatting.files:
+        tasks.append(formatting)
     seen: dict[str, AiTask] = {}
-    for task in list(checks.ai_tasks) + guideline_tasks(venue, values):
+    for task in tasks:
         if task.id in seen:
             # Two checks queued the same task id: merge their files.
             old = seen[task.id]
@@ -349,6 +438,8 @@ def resolve(checks, venue: Venue, values: dict[str, str], ai: Optional[AiOptions
         details = " ".join(p for p in (head, "; ".join(items)) if p)
         message = details + (f" (evidence: {evidence})" if evidence else "")
         status = verdict["status"]
+        if task.id == CODE_FORMATTING_ID and status == "fail":
+            status = "suggest"
         if status == "pass":
             checks.record(task.id, task.title, task.category, report.PASSED, detail=message, source="ai")
         elif status == "fail":
@@ -444,12 +535,20 @@ def run_api(tasks: list[AiTask], venue: Venue, ai: AiOptions, max_tokens: int = 
     verdicts: dict[str, dict] = {}
     sendable: list[AiTask] = []
     for task in tasks:
-        kept = [f for f in task.files if _model_can_read(f)]
-        left_out = ", ".join(Path(f).name for f in task.files if f not in kept)
-        if task.files and not kept:
-            verdicts[task.id] = {"id": task.id, "status": "unclear", "details": f"the AI cannot read {left_out} (an archive or binary format)"}
-        elif left_out:
-            sendable.append(replace(task, files=kept, instructions=f"{task.instructions}\n(Not attached, because its format cannot be read: {left_out}. Report 'unclear' for anything that depends on it.)"))
+        kept = []
+        omissions = []
+        for path in task.files:
+            name = Path(path).name
+            if task.id == CODE_FORMATTING_ID and Path(path).suffix.lower() == ".docx":
+                omissions.append(f"{name} (the API receives Word as plain text; use an agent to inspect the original formatting or supply a PDF)")
+            elif not _model_can_read(path):
+                omissions.append(f"{name} (an archive or binary format)")
+            else:
+                kept.append(path)
+        if omissions and not kept:
+            verdicts[task.id] = {"id": task.id, "status": "unclear", "details": "cannot inspect " + ", ".join(omissions)}
+        elif omissions:
+            sendable.append(replace(task, files=kept, instructions=f"{task.instructions}\nUnavailable for this check: {', '.join(omissions)}. Report 'unclear' if you cannot reach a verdict from the remaining files."))
         else:
             sendable.append(task)
     if not sendable:

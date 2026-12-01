@@ -438,6 +438,41 @@ def test_cli_writes_ai_tasks_and_merges_agent_results(_use, tmp_path, monkeypatc
     assert "Follows the guidelines' other general rules (not checked automatically) (AI)" in out and "pages are not numbered" in out
 
 
+def test_cover_letter_tasks_use_subfile_metadata_without_a_manuscript(tmp_path):
+    letter = tmp_path / "cover letter.txt"
+    letter.write_text("We submit “An old title.”\n\nSincerely,\nAda Lovelace", encoding="utf-8")
+    venue = Venue(slug="testj", name="Test", fields=[
+        TITLE,
+        Field(id="authors", label="Authors", type="authorlist", fields=["first_name", "last_name", "email"]),
+        Field(id="cover_letter", label="Cover letter", type="file"),
+    ])
+    values = {
+        "title": "A revised title",
+        "authors": "Ada | Lovelace | ada@example.org\nCharles | Babbage | charles@example.org",
+        "cover_letter": str(letter),
+    }
+    sub = SubFile(venue=venue.slug, values=values)
+    title_id, authors_id = "ai.cover_letter_title", "ai.cover_letter_authors"
+    pending = validate_report(sub, venue, ai_only=True)
+    tasks = {task.id: task for task in pending.ai_tasks}
+    assert tasks[title_id].files == tasks[authors_id].files == [str(letter)]
+    assert "A revised title" in tasks[title_id].instructions
+    assert "Ada Lovelace\nCharles Babbage" in tasks[authors_id].instructions
+    assert "example.org" not in tasks[authors_id].instructions
+
+    ai = ai_validate.AiOptions.from_results({
+        title_id: {"status": "fail", "details": "The letter uses An old title."},
+        authors_id: {"status": "not_applicable", "details": "Ada Lovelace signs the letter."},
+    })
+    checked = validate_report(sub, venue, ai_only=True, ai=ai)
+    statuses = {result.id: result.status for result in checked.results}
+    assert statuses[title_id] == report.WARNING
+    assert statuses[authors_id] == report.NOT_APPLICABLE
+
+    letter.unlink()
+    assert not ai_validate.cover_letter_tasks(venue, values)
+
+
 def test_cli_ai_without_a_key_says_so_and_still_reports(_use, tmp_path, monkeypatch, capsys):
     pdf = _manuscript_with_notes(_use, tmp_path)
     _cli_venue(monkeypatch, TITLE, MANUSCRIPT)
@@ -1083,6 +1118,105 @@ def _styled_docx(path: Path, *, font="Times New Roman", half_points=24, line=480
 
 _LAYOUT_RULES = {"testj": {"manuscript": {"font": "Times New Roman", "font_size_pt": 12, "double_spacing": True, "line_numbers": True, "page_numbers": True, "margins_mm": 25.4, "page_size": "US Letter"}}}
 _LAYOUT_CHECKS = ("layout.font", "layout.font_size", "layout.line_spacing", "layout.line_numbers", "layout.page_numbers", "layout.margins", "layout.page_size")
+
+
+@pytest.mark.parametrize(
+    "gaps, overrides, page_break, expected",
+    [
+        ((3, 2), (None, None), False, ("3 blank paragraphs", "2 blank paragraphs")),
+        ((0, 0), (None, 480), False, ("12 pt", "24 pt")),
+        ((0, 0), (None, 240), False, ()),
+        ((3, 3), (None, None), False, ()),
+        ((3, 2), (None, None), True, None),
+    ],
+)
+def test_word_heading_spacing_suggestions(tmp_path, gaps, overrides, page_break, expected):
+    path = tmp_path / "headings.docx"
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    styles = (
+        f'<w:styles {ns}><w:style w:type="paragraph" w:styleId="Heading1">'
+        '<w:pPr><w:outlineLvl w:val="0"/><w:spacing w:before="240"/></w:pPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Section"><w:basedOn w:val="Heading1"/></w:style></w:styles>'
+    )
+    body = []
+    for title, gap, override in zip(("Methods", "Results"), gaps, overrides):
+        body.append("<w:p><w:r><w:t>Prior section body text.</w:t></w:r></w:p>")
+        body.extend(["<w:p/>"] * gap)
+        spacing = f'<w:spacing w:before="{override}"/>' if override is not None else ""
+        page = "<w:pageBreakBefore/>" if page_break and title == "Results" else ""
+        body.append(
+            f'<w:p><w:pPr><w:pStyle w:val="Section"/>{page}{spacing}</w:pPr>'
+            f'<w:r><w:t>{title}</w:t></w:r></w:p>'
+        )
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", f'<w:document {ns}><w:body>{"".join(body)}</w:body></w:document>')
+        z.writestr("word/styles.xml", styles)
+
+    rep = validate_report(
+        SubFile(venue="testj", values={"manuscript_file": str(path)}),
+        _venue(MANUSCRIPT),
+        enable=["layout.heading_spacing"],
+    )
+    check = _result(rep, "layout.heading_spacing")
+    assert rep.ok and not rep.warnings
+    if expected:
+        assert check.status == report.SUGGESTION
+        methods, results = check.issues[0].items
+        assert "Methods" in methods and expected[0] in methods
+        assert "Results" in results and expected[1] in results
+    else:
+        assert check.status == (report.NOT_APPLICABLE if expected is None else report.PASSED)
+
+
+@pytest.mark.parametrize("suffix", [".docx", ".tex"])
+@pytest.mark.parametrize(
+    "headings, expected",
+    [
+        ([(2, "2.1 First"), (2, "2.3 Third"), (2, "2.4 Fourth")], ["expected 2.2"]),
+        ([(2, "2.1 First"), (2, "2.1 Duplicate"), (2, "2.0 Backward")], ["expected 2.2", "expected 2.2"]),
+        ([(2, "2.1 First"), (3, "2.1.1 Nested"), (3, "2.1.3 Nested again"), (2, "2.2 Second"),
+          (1, "3 Results"), (2, "3.1. Next section"), (2, "3.2 More results")], ["expected 2.1.2"]),
+        ([(2, "2.3 First observed"), (2, "2.4 Next"), (2, "3.1 New parent"), (2, "3.2 Next")], []),
+        ([(2, "2.1 First"), (1, "Appendix"), (2, "2.3 Separate sequence")], None),
+        ([(2, "2.1 Manual"), (2, "Automatic heading"), (2, "2.3 Manual again")], None),
+        ([(2, "Automatic heading"), (2, "Another heading")], None),
+    ],
+)
+def test_manual_subsection_numbering(tmp_path, suffix, headings, expected):
+    path = tmp_path / f"headings{suffix}"
+    if suffix == ".tex":
+        commands = {1: "section", 2: "subsection", 3: "subsubsection"}
+        body = "\n".join(f"\\{commands[level]}*{{{title.replace(' ', '~', 1)}}}" for level, title in headings)
+        path.write_text(f"\\begin{{document}}\n{body}\n% \\subsection*{{2.9 Commented heading}}\n\\end{{document}}\n")
+    else:
+        ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        body = []
+        for level, title in headings:
+            first, _, rest = title.partition(" ")
+            runs = f'<w:r><w:t>{first}</w:t></w:r><w:r><w:tab/><w:t>{rest}</w:t></w:r>'
+            if title == "Automatic heading":
+                runs = '<w:fldSimple w:instr="SEQ Subsection"><w:r><w:t>2.2</w:t></w:r></w:fldSimple><w:r><w:t> Heading</w:t></w:r>'
+            elif title == "2.3 Third":
+                runs += '<w:fldSimple w:instr="REF example"><w:r><w:t> example</w:t></w:r></w:fldSimple>'
+            body.append(
+                f'<w:p><w:pPr><w:pStyle w:val="Heading{level}"/></w:pPr>{runs}</w:p>'
+                '<w:p><w:r><w:t>2.9 Body paragraph</w:t></w:r></w:p>'
+            )
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("word/document.xml", f'<w:document {ns}><w:body>{"".join(body)}</w:body></w:document>')
+
+    check_id = "layout.heading_numbering"
+    rep = _report(_venue(MANUSCRIPT), {"manuscript_file": str(path)}, enable=[check_id])
+    check = _result(rep, check_id)
+    assert rep.ok
+    if expected is None:
+        assert check.status == report.NOT_APPLICABLE
+    elif expected:
+        assert check.status == report.WARNING
+        assert len(check.issues) == len(expected)
+        assert all(fragment in issue.message for fragment, issue in zip(expected, check.issues))
+    else:
+        assert check.status == report.PASSED
 
 
 def test_word_layout_that_follows_the_rules_passes(_use, tmp_path):

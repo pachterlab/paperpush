@@ -91,7 +91,11 @@ and the explicit initial-submission override above.
    :class: longtable
 
    "ai.anonymity","likely error / suggestion","Reader judgment on a double-blind submission: fail becomes a likely error (a leak can get the paper desk-rejected, but the AI cannot be sure); uncertain results stay unchecked."
+   "ai.citation_targets","warning / suggestion","Reader judgment: fail becomes warning; optional advice uses suggest; uncertain results stay unchecked."
+   "ai.code_formatting","suggestion","Reader judgment on typography and consistency. Uncertain results stay unchecked."
    "ai.consistency","warning / suggestion","Reader judgment: fail becomes warning; optional advice uses suggest; uncertain results stay unchecked."
+   "ai.cover_letter_authors","warning","The manuscript byline in the cover letter differs from the .sub author list or order."
+   "ai.cover_letter_title","warning","The cover letter uses a different manuscript title from the .sub."
    "ai.cover_letter_venue","warning / suggestion","Reader judgment: fail becomes warning; optional advice uses suggest; uncertain results stay unchecked."
    "ai.details.abstract_reporting","warning / suggestion","Reader judgment: fail becomes warning; optional advice uses suggest; uncertain results stay unchecked."
    "ai.details.author_details","warning / suggestion","Reader judgment: fail becomes warning; optional advice uses suggest; uncertain results stay unchecked."
@@ -140,6 +144,7 @@ and the explicit initial-submission override above.
    "bibliography.citation_style","warning","Reference structure, attribution, or citation coverage needs author review; parsing and context can be imperfect."
    "bibliography.density","information","No universal citation-density threshold; records a measurement without an issue."
    "bibliography.entries","warning","Reference structure, attribution, or citation coverage needs author review; parsing and context can be imperfect."
+   "bibliography.numbering","warning","Reference structure, attribution, or citation coverage needs author review; parsing and context can be imperfect."
    "bibliography.self_citations","suggestion","The 15-reference and 80% thresholds are paperpush's own, not a venue rule; editors may still judge the share excessive."
    "bibliography.uncited","warning","Reference structure, attribution, or citation coverage needs author review; parsing and context can be imperfect."
    "citations.cross_references","warning","Likely missing, duplicated, broken, or out-of-order content; extraction and citation detection are heuristic."
@@ -246,6 +251,7 @@ and the explicit initial-submission override above.
    "layout.footnotes","warning","Footnotes are read from the Word or LaTeX markup; a venue may accept them moved elsewhere, so the author decides."
    "layout.forbidden_fonts","warning","The fonts a Word file names are reported; the author decides how to replace them."
    "layout.heading_levels","warning","Heading levels are read from Word heading styles or LaTeX sectioning; a run-in heading style can count as a level."
+   "layout.heading_spacing","suggestion","Compares blank paragraphs and paragraph spacing before Word headings of the same level in comparable contexts."
    "layout.language","warning","Measurements or inference suggest a venue-rule violation; typography and document geometry are not conclusive."
    "layout.line_numbers","warning","Measurements or inference suggest a venue-rule violation; typography and document geometry are not conclusive."
    "layout.line_spacing","warning","Measurements or inference suggest a venue-rule violation; typography and document geometry are not conclusive."

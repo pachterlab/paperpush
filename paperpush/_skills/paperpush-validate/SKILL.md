@@ -5,7 +5,8 @@ description: >-
   checks that need a reader's judgment (lettering in raster figures, panel
   labels, whether each figure and panel shows what its legend and the text
   say, the venue's free-text guideline rules, whether every .sub field says
-  what the manuscript says), which you do yourself instead of through an API
+  what the manuscript says, and whether the cover letter's title and byline
+  agree with the .sub), which you do yourself instead of through an API
   key. Produces the color-coded report of what passed, failed, and was not
   checked, saved by default as a PDF next to the .sub (or HTML/Markdown/text
   on request). For a venue paperpush
@@ -53,9 +54,7 @@ tasks, you do them, and the CLI merges your verdicts into the report. No
   count, metadata, links, figure placement). Run step 1 twice with the same
   other flags, `--manuscript <abs main.tex>` and `--manuscript <abs main.pdf>`
   (separate `--ai-tasks` files; do the AI tasks once, from the PDF run, and
-  merge them there), and report every entry from both (failed, likely
-  errors, warnings, and suggestions: pass `--suggestions` to every run, or
-  the terminal shows only how many suggestions there are).
+  merge them there), and report every Failed and Warnings entry from both.
   Both runs would save to the same default path, so give the `.tex` run its
   own report next to the `.sub`, `-o <sub dir>/<sub stem>_tex_validation.pdf
   --overwrite` (it gets no merge step), and let the PDF run's merge (step 3)
@@ -138,7 +137,7 @@ guess failed.
 1. **Run the deterministic checks and export the AI tasks.**
 
    ```
-   paperpush validate <abs .sub> --ai-tasks <scratch>/validate_tasks.json --no-report --suggestions
+   paperpush validate <abs .sub> --ai-tasks <scratch>/validate_tasks.json --no-report
    ```
 
    `--no-report` here only skips the intermediate report, because step 3
@@ -152,9 +151,10 @@ guess failed.
 2. **Do each task in the task file. This step is required.** The
    deterministic checks alone miss what only a reader can see: fabricated
    references (`ai.unverified_references`), figures that don't show what the
-   text says, prose errors, misplaced content, and the venue's free-text
-   rules. Do every task unless the user said in so many words to skip the AI
-   checks. "Write a findings file", a time budget, or a long task list are
+   text says, cover-letter title and author mismatches, prose errors, misplaced
+   content, and the venue's free-text rules. Do every task unless the user
+   explicitly asked to skip the AI checks. "Write a findings file", a time
+   budget, or a long task list are
    not reasons to skip. If a task can't be done (no web access for
    reference lookups, an unreadable file), mark it `unclear` with the reason;
    never leave it out. `tasks[]` gives each check's `id`,
@@ -203,6 +203,16 @@ guess failed.
      a quotation, a named dataset or tool the authors did not make) with its
      location and the kind of source it needs. The paper's own methods,
      results, and reasoning, and common knowledge in the field, need none.
+   - `ai.citation_targets` asks whether each citation points to the work
+     its sentence names. For every citation whose sentence names something
+     checkable (authors, a method, model, dataset, or tool, a year, a kind of
+     work), look up the entry it points to (the numbered entry, the `.bib`
+     key, the label, or the author and year) and confirm it is that work.
+     `fail` lists each mismatch with its location, a quote, what the sentence
+     names, and what the entry really is ("BERT [12]", but [12] is He et al.
+     2016); say when several are off by the same amount, which means the list
+     was renumbered. Citations that name nothing checkable, and entries that
+     don't exist (`bibliography.uncited`), are not this task's.
    - `ai.anonymity` (double-blind venues, or `--anonymous`) asks whether
      anything beyond the keyword scan's findings identifies the authors. Read
      the whole manuscript and supplement as a reviewer would. `fail` quotes
@@ -275,12 +285,10 @@ guess failed.
 3. **Merge and report.**
 
    ```
-   paperpush validate <abs .sub> --ai-results <scratch>/validate_results.json --suggestions [--colorblind] [--initial-submission]
+   paperpush validate <abs .sub> --ai-results <scratch>/validate_results.json [--colorblind] [--initial-submission]
    ```
 
-   `--suggestions` lists every suggestion in the terminal (by default it
-   shows only how many there are), so they can go into a findings file
-   (step 4). No `-o`: this run saves the report at its default path next to the
+   No `-o`: this run saves the report at its default path next to the
    `.sub`. Check that the output ends with `Saved the report to <path>`; if
    it says it could not save there (a read-only directory), rerun with
    `-o <abs path the user can reach> --overwrite`, never the scratch
