@@ -1371,7 +1371,10 @@ looks for one kind of slip that a pattern finds with few false alarms:
 
 - **Double spaces** between words. Two spaces after a sentence (after ``.``,
   ``?``, ``!``, or ``:``) are allowed.
-- **Doubled words** ("the the"). "that that" and "had had" are allowed.
+- **Doubled words** ("the the"). "that that" and "had had" are allowed, as
+  are an acronym beside the same word ("OF of") and an algorithm's "end for"
+  run into text that starts with "for". In a PDF, figure lettering on lines
+  of its own ("noise" over "noise", a column of "ms") is skipped.
 - **Spacing around punctuation**: a space before ``,`` ``;`` ``:`` ``.`` ``?``
   or ``!`` ("word ,"), and no space after a comma, semicolon, or full stop
   between words ("word,word", "end.Next"). URLs, e-mail addresses, DOIs, and
@@ -1383,7 +1386,9 @@ looks for one kind of slip that a pattern finds with few false alarms:
   instead of checking every word against a dictionary, gene names, acronyms,
   and jargon are not flagged. Capitalized words and words of three letters or
   fewer are skipped, since in a paper they are mostly names and abbreviations.
-  Needs ``codespell``, part of the ``validate`` extra.
+  In a PDF, a word run into an inline math symbol ("all *k*" read as
+  "allk") is skipped on a page where extraction glues other symbols to words
+  too. Needs ``codespell``, part of the ``validate`` extra.
 - **Repetitive word choice**, counted the way
   `word_counter <https://github.com/josephrich98/word_counter>`_ does: case
   folded, stop words dropped, and inflections grouped ("result", "results",
@@ -1526,10 +1531,15 @@ when the venue sets no rule) are suggestions:
   work", "of great significance". A use qualified by "statistically" or
   "clinically", or in a sentence that names a test, P value, CI, or
   threshold, counts as statistical; "significant figures" and a Significance
-  Statement heading are skipped. A finding is a warning when the venue's
-  ``manuscript.significant_statistical_only`` is set or the manuscript reports
-  statistical tests (where a reader would take the word as a test result),
-  and a suggestion otherwise. The uses a pattern cannot sort ("a significant
+  Statement heading are skipped. A finding is a warning. Its reason says
+  whether the venue's ``manuscript.significant_statistical_only`` is set, the
+  manuscript reports statistical tests (where a reader would take the word as
+  a test result), or neither (a reader can still take it as statistical
+  significance). "Reports statistical tests" means a P value
+  below 1, a named test or correction (t-test, Wilcoxon, ANOVA, Bonferroni),
+  a confidence interval, or "statistically significant" in the main text;
+  "dataset statistics", mean ± SD, an L\ :sub:`p` norm ("p = 3"), or a
+  radius "ϵ\ :sub:`p` = 0.01" do not count. The uses a pattern cannot sort ("a significant
   improvement over the baseline", "significantly higher" with the test in a
   figure legend) go to the AI check ``ai.significant``, which lists each
   passage and asks the reader to judge it from its context (the paragraph,

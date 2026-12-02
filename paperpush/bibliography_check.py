@@ -419,14 +419,25 @@ def _author_list_head(entry: str) -> bool:
 # "Doll \u00b4ar"), which breaks the surname. The spacing accent goes onto the next letter.
 _SPACING_ACCENTS = {"\u00a8": "\u0308", "\u00b4": "\u0301", "`": "\u0300", "\u02c6": "\u0302", "\u02dc": "\u0303", "\u00b8": "\u0327",
                     "\u02c7": "\u030c", "\u02d8": "\u0306", "\u02d9": "\u0307", "\u02da": "\u030a", "\u02dd": "\u030b", "\u02db": "\u0328"}
-_SPLIT_ACCENT = re.compile(r"(?<=[A-Za-z]) ?([" + "".join(_SPACING_ACCENTS) + r"]) ?([A-Za-z\u0131])")
+# The accent can also open a word, after a space or a bracket ("Umut \u00b8 Sim\u00b8 sekli", "(\u00b8 Sim\u00b8 sekli et al.,
+# 2021)" for \u015eim\u015fekli, ICLR 5ebDXlue3d).
+_SPLIT_ACCENT = re.compile(r"(?:(?<=[A-Za-z])|(?<=[\s(\[]))( ?)([" + "".join(_SPACING_ACCENTS) + r"])( ?)([A-Za-z\u0131])")
 
 
 def join_split_accents(text: str) -> str:
     import unicodedata
 
+    def join(m: re.Match[str]) -> str:
+        letter = unicodedata.normalize("NFC", m.group(4).replace("\u0131", "i") + _SPACING_ACCENTS[m.group(2)])
+        after_letter = m.start() > 0 and text[m.start() - 1].isalpha()
+        # Spaces on both sides of the accent ("Umut \u00b8 Sim"): it opens the next word, which keeps its space;
+        # without a letter before it, any space before the accent stays as well.
+        if (after_letter and m.group(1) and m.group(3)) or not after_letter:
+            return m.group(1) + letter
+        return letter
+
     # A dotless i takes the accent as an i ("Pelegr\u00b4\u0131n" -> "Pelegr\u00edn").
-    return _SPLIT_ACCENT.sub(lambda m: unicodedata.normalize("NFC", m.group(2).replace("\u0131", "i") + _SPACING_ACCENTS[m.group(1)]), text)
+    return _SPLIT_ACCENT.sub(join, text)
 
 
 # Kerning can split an initial from its period ("Kathy Y . Wei") or a capital from its word ("Richard A V olz").
@@ -512,6 +523,10 @@ def _surname_candidates(entry: str) -> list[str]:
     names = _NUMBER_LABEL.sub("", entry, count=1)
     # A single author with no comma ("Abraham H Maslow. A theory of ...") ends at the list's period.
     cut = _AUTHOR_LIST_END.search(names, 0, 400)
+    # A two-letter given name's abbreviation ("Yu. A. Malkov and D. A. Yashunin", ICLR Dp1RM3gPg8) is
+    # followed by an initial: the list goes on.
+    while cut and re.match(r"\s*[A-Z]\.\s", names[cut.start() + 1:]):
+        cut = _AUTHOR_LIST_END.search(names, cut.end(), 400)
     if cut and not _YEAR.match(names[cut.end():].lstrip("( ")):
         names = names[: cut.start()]
     head = re.split(r",| and |\.\s+(?=\(?(?:19|20)\d{2})|\s+et\s+al\b", names, maxsplit=1)[0]
@@ -575,6 +590,7 @@ def _text_bibliography(doc: document.Document, path: Path) -> Bibliography | Non
     # The text cites with the same broken accents and kerning, and a citation can run across a
     # page break ("Xue et al." / "7" / running head / "(2025)") or a hyphenated name ("Akhound-" / "Sadegh").
     body = unkern(join_split_accents(body))
+    body += "".join(f"\n\n{c}\n" for c in _citations_split_by_floats(body))
     body = "".join(line for line in body.splitlines(keepends=True) if line.strip() not in furniture and not line.strip().isdigit())
     body = re.sub(r"(?<=[A-Za-z]-)[ \t]*\n[ \t]*(?=[A-Z])", "", body)
     # A page break leaves a run of blank lines where its number and running head were, which kept
@@ -613,6 +629,7 @@ def _text_bibliography(doc: document.Document, path: Path) -> Bibliography | Non
     from collections import Counter
 
     leads = Counter(_fold(_likely_surname(e, cs)) for e, _, cs in parsed)
+    missed: dict[str, list[str]] = {}
     refs: list[Ref] = []
     cited: set[str] = set()
     for entry, years, candidates in parsed:
@@ -631,13 +648,56 @@ def _text_bibliography(doc: document.Document, path: Path) -> Bibliography | Non
             hit = next((g for g in glued for y in years if _cited_with_year(_fold(g), y, folded, folded_tail)), None)
         if not hit:
             likely = _likely_surname(entry, candidates)
-            hit = likely if leads[_fold(likely)] == 1 and _cited_without_year(_fold(likely), folded) else None
+            hit = likely if leads[_fold(likely)] == 1 and (_cited_without_year(_fold(likely), folded) or _cited_as_whole_name(entry, likely, folded)) else None
         surname = hit or _likely_surname(entry, candidates)
         key = f"{surname} {year.group(0)}"
         refs.append(Ref(key, f"{surname} ({year.group(0)})", entry, year.group(0)))
         if hit:
             cited.add(key)
+        else:
+            missed.setdefault(_fold(surname), []).append(key)
+    # A surname leading several entries, all but one cited with their years, and a citation of it with
+    # no year at all ("Nari Labs, 2025; Ju et al.; Zhu et al., 2025", ICLR fBagP6w6yE, whose MoonCast
+    # entry prints no year): that citation is the remaining entry's.
+    for surname, keys in missed.items():
+        if len(keys) == 1 and leads[surname] > 1 and _cited_with_no_year(surname, folded):
+            cited.add(keys[0])
     return Bibliography("author-year", refs, cited) if refs else None
+
+
+# A line ending inside a parenthetical citation, just after its first surname: "... OpenBookQA (Mi-",
+# "... distributed alignment search (DAS) (Wu", "... thinking-pro-vision model ( Seed".
+_OPEN_CITATION = re.compile(r"(?:\(|;)\s*(?:see\s+|e\.g\.,?\s+|cf\.\s+)?([A-Z][^\W\d_]*(?:['\u2019-][^\W\d_]+)*)(-?)[ \t]*$")
+# A line that goes on with the rest of a citation: "et al., 2025) on ...", "haylov et al., 2018), and ..." (after a hyphen).
+_CITATION_REST = re.compile(r"^[ \t]*(?P<piece>[a-z][^\W\d_]*(?:['\u2019-][^\W\d_]+)*[ \t]+)?(?P<rest>(?:et al\.?|(?:and|&)[ \t]+[A-Z][\w'\u2019-]*)[ \t]*,?[ \t]*\(?(?:19|20)\d{2}[a-z]?\b.*)")
+# How many lines a figure, table, or page break may put between the two halves.
+_SPLIT_CITATION_GAP = 200
+
+
+def _citations_split_by_floats(body: str) -> list[str]:
+    """Citations broken across a page break with a table, figure, or page furniture between the halves, rejoined.
+
+    "(Seed" / 4 / running head / Table 1 ... / "et al., 2025) on these samples" (ICLR NTo6f6GENJ) and
+    "(Mi-" / ... / "haylov et al., 2018)" (ZaPmQ0NHs4). A continuation line closes the most recent open
+    citation, so a citation wrapped inside the table ("(Chen" / "et al., 2021)") pairs within the table.
+    Halves on consecutive lines are left to the line unwrapping.
+    """
+    out: list[str] = []
+    open_: list[tuple[int, str, bool]] = []  # (line number, surname so far, hyphenated)
+    for i, line in enumerate(body.split("\n")):
+        rest = _CITATION_REST.match(line)
+        if rest and open_:
+            n, name, hyphen = open_[-1]
+            # A hyphenated half needs the rest of its word, and an unhyphenated one none.
+            if bool(rest.group("piece")) == hyphen and i - n <= _SPLIT_CITATION_GAP:
+                open_.pop()
+                if i - n > 1:
+                    piece = rest.group("piece").strip() if hyphen else ""
+                    out.append(f"({name}{piece} {rest.group('rest')}")
+        opened = _OPEN_CITATION.search(line)
+        if opened:
+            open_.append((i, opened.group(1), bool(opened.group(2))))
+    return out
 
 
 def _likely_surname(entry: str, candidates: list[str]) -> str:
@@ -689,6 +749,22 @@ def _cited_without_year(surname: str, folded: str) -> bool:
     """
     # A single author in parentheses, "architectures from (Chen)" (ICLR CVqYCYpq75), counts too.
     return bool(re.search(rf"{_start(surname)}{re.escape(surname)}(?: et al\b| (?:and|&) [A-Z][\w'-]+\s*\))|\({re.escape(surname)}\)", folded))
+
+
+def _cited_with_no_year(surname: str, folded: str) -> bool:
+    """A citation "Ju et al." or "Ju and Li" that no year follows, in parentheses or after a model name: "(Ju et al.)", "(Nari Labs, 2025; Ju et al.; ...)"."""
+    no_year = r"(?![\w.]|\.?,?\s*\(?(?:19|20)\d{2})"
+    return bool(re.search(rf"{_start(surname)}{re.escape(surname)}(?: et al\.?| (?:and|&) [A-Z][\w'-]+){no_year}\s*[);]", folded))
+
+
+def _cited_as_whole_name(entry: str, surname: str, folded: str) -> bool:
+    """An organization or person cited by the whole name the entry opens with, in parentheses and with no year: "(Google DeepMind)" (ICLR CPxZClPMiy)."""
+    lead = _fold(_NUMBER_LABEL.sub("", entry, count=1)).lstrip()
+    end = lead.find(_fold(surname))
+    words = lead[: end + len(_fold(surname))].split() if end >= 0 else []
+    if not 2 <= len(words) <= 4 or any("," in w or w.endswith(".") for w in words):
+        return False
+    return bool(re.search(r"\(\s*" + r"\s+".join(map(re.escape, words)) + r"\s*\)", folded))
 
 
 def entry_years(entry: str) -> list[re.Match[str]]:

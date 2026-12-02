@@ -685,6 +685,24 @@ def _acronym_matches(p: str, pattern: re.Pattern, mixed: re.Pattern | None):
         yield from mixed.finditer(p)
 
 
+# Characters on each side of a use that _in_lettering reads.
+_LETTERING_REACH = 100
+
+
+def _in_lettering(paragraph: str, start: int, end: int) -> bool:
+    """Whether the use at ``start:end`` sits in a figure's or table's text that a PDF's page text ran into a paragraph.
+
+    Prose never goes a dozen words without a function word; diagram labels ("Embed (n, 1, e) MH
+    Self-Attention (n, 1, e) Layer Norm") and table rows ("D(best) 9.08 11.83 MM 5.92 3.92") do
+    (ICLR 2026 audit: both read as first uses before the text's definitions).
+    """
+    from .prose_check import _STOP_WORDS
+
+    window = (paragraph[max(0, start - _LETTERING_REACH): start] + " " + paragraph[end: end + _LETTERING_REACH]).split()[1:-1]
+    words = [w.strip("()[]{}.,;:!?\"'").lower() for w in window]
+    return len(window) >= 8 and not any(len(w) >= 2 and w in _STOP_WORDS for w in words)
+
+
 def _scan_acronyms(paragraphs: list[str], mixed: set[str] | frozenset[str] = frozenset(), tokens: set[str] | frozenset[str] = frozenset()) -> dict[str, _Acro]:
     """Each acronym's definitions and uses in the body text of ``paragraphs``.
 
@@ -732,6 +750,9 @@ def _scan_acronyms(paragraphs: list[str], mixed: set[str] | frozenset[str] = fro
             if (acr, m.start(1)) in defined_here or _skipped(acr) or _not_a_use(p, m, tokens):
                 continue
             a = found.setdefault(acr, _Acro())
+            if _in_lettering(p, m.start(1), m.end(1)):
+                a.other_uses += 1  # a diagram's or table's text run into a paragraph: a use, not a first use
+                continue
             a.uses += 1
             if a.first_use is None:
                 a.first_use = (i, m.start())

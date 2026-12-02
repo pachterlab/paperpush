@@ -858,9 +858,9 @@ def _link_issues(venue: Venue, values: dict[str, str]) -> Outcome:
     issues = _findings_to_issues(sensitive.scan_links(paths, stats=stats, urls=field_urls))
     probed, unanswered = stats.get("probed", 0), stats.get("unanswered", [])
     if probed and len(unanswered) == probed and not issues:
-        raise Unchecked(f"none of the {probed} link(s) could be reached (no network, or the sites did not answer)")
+        raise Unchecked(f"none of the {probed} link(s) could be verified (no network, or the sites blocked the automated check or did not answer)")
     if unanswered:
-        issues.append(incomplete("", f"{len(unanswered)} of {probed} link(s) got no answer and were not verified: {_listed(unanswered)}", _shown(unanswered)))
+        issues.append(incomplete("", f"{len(unanswered)} of {probed} link(s) could not be verified (the site blocked the automated check or did not answer); open them in a browser to confirm: {_listed(unanswered)}", _shown(unanswered)))
     unread = [path.name for path in paths if path.suffix.lower() in (".pdf", ".docx") and not any(True for _ in sensitive._iter_text_blobs(path))]
     if unread:
         issues.append(unchecked("", f"no text could be read from {_listed(unread)}, so any links in it were not checked"))

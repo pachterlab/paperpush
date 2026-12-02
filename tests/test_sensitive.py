@@ -308,6 +308,63 @@ def test_url_is_reachable_retries_with_get_when_head_rejected(monkeypatch):
     assert calls == ["HEAD", "GET"]
 
 
+def _fake_status(head: int | None, get: int | None, calls: list):
+    """A urlopen stand-in answering HEAD and GET with the given codes (None = 200)."""
+
+    def fake_urlopen(req, timeout=None):
+        calls.append(req.get_method())
+        code = head if req.get_method() == "HEAD" else get
+        if code is not None:
+            raise urllib.error.HTTPError(req.full_url, code, "x", {}, None)
+        return contextlib.nullcontext()
+
+    return fake_urlopen
+
+
+def test_url_is_reachable_confirms_head_404_with_get(monkeypatch):
+    # Kaggle answers every HEAD with 404, its home page included, but serves the page to a GET.
+    calls = []
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_status(404, None, calls))
+    assert _real_url_is_reachable("https://www.kaggle.com/datasets/a/b") is True
+    assert calls == ["HEAD", "GET"]
+
+
+def test_url_is_reachable_still_flags_404_that_get_confirms(monkeypatch):
+    # A page that is really gone 404s to the GET too: still broken.
+    for code in (404, 410):
+        calls = []
+        monkeypatch.setattr(urllib.request, "urlopen", _fake_status(code, code, calls))
+        assert _real_url_is_reachable("https://blog.example.com/gone/") is False
+        assert calls == ["HEAD", "GET"]
+
+
+def test_url_is_reachable_bot_block_is_unverified_not_broken(monkeypatch):
+    # Upwork sends 403 to HEAD and GET alike: unverified, never broken.
+    calls = []
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_status(403, 403, calls))
+    assert _real_url_is_reachable("https://www.upwork.com") is None
+
+
+def test_find_urls_keeps_balanced_parentheses():
+    text = "doi: https://doi.org/10.1016/0377-0427(87)90125-7. URL x\nsee https://en.wikipedia.org/wiki/Foo_(bar), and (https://example.com/a)."
+    urls = list(sensitive._find_urls(text))
+    assert "https://doi.org/10.1016/0377-0427(87)90125-7" in urls
+    assert "https://en.wikipedia.org/wiki/Foo_(bar)" in urls
+    assert "https://example.com/a" in urls
+
+
+def test_find_urls_joins_parenthesis_cut_at_line_break():
+    text = "doi: https://doi.org/10.1016/S0167-2789(98\n)00055-4. URL https://example.org/z"
+    urls = list(sensitive._find_urls(text))
+    assert "https://doi.org/10.1016/S0167-2789(98)00055-4" in urls
+    assert not any(u.endswith("(98") for u in urls)
+
+
+def test_find_urls_skips_url_with_unclosed_parenthesis():
+    # The rest of the URL cannot be recovered: probing the fragment would report a 404 the paper does not have.
+    assert list(sensitive._find_urls("see https://doi.org/10.1016/0377-0427(87 \nnext")) == []
+
+
 def test_scan_links_finds_url_inside_archive_member(tmp_path, monkeypatch):
     path = tmp_path / "source.zip"
     with zipfile.ZipFile(path, "w") as z:

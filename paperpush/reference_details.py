@@ -123,6 +123,19 @@ def record_journal(record: dict) -> str:
     return _one(record.get("container-title"))
 
 
+def record_containers(record: dict) -> list[str]:
+    """Every container title: a Springer chapter has the series, then the book
+    (["Lecture Notes in Computer Science", "Computer Vision – ECCV 2024"])."""
+    value = record.get("container-title")
+    names = value if isinstance(value, list) else [value]
+    return list(dict.fromkeys(_clean(n) for n in names if isinstance(n, str) and n.strip()))
+
+
+def is_deleted_doi_record(record: dict) -> bool:
+    """Whether the record is Crossref's placeholder for a deleted DOI ("CrossRef Listing of Deleted DOIs")."""
+    return "listing of deleted dois" in " ".join(record_containers(record)).lower() or (record.get("publisher") == "Unmaintained records" and str(record.get("title") or "").startswith("10."))
+
+
 def _short_names(record: dict) -> list[str]:
     out: list[str] = []
     for key in ("container-title-short", "short-container-title"):
@@ -331,6 +344,61 @@ def _acronym(tokens: list[str]) -> str:
     return "".join(t[0] for t in tokens) if len(tokens) >= 2 else ""
 
 
+def _squashes(short: str, words: list[str]) -> bool:
+    """Whether one word abbreviates several, run together: "ejstat" is e(lectronic) j(ournal) stat(istics),
+    "wires" is w(iley) i(nterdisciplinary) re(view)s.
+
+    Each word gives a piece of at least one letter that abbreviates it (see :func:`_abbreviates`),
+    and at least one piece has two letters or more, so a bare acronym ("ejs") is left to
+    :func:`_acronym`'s exact test.
+    """
+    if len(short) < 4 or len(words) < 2 or len(words) >= len(short) or not short.isalpha():
+        return False
+
+    def split(rest: str, k: int, long_piece: bool) -> bool:
+        if k == len(words):
+            return not rest and long_piece
+        need = len(words) - k - 1  # letters the remaining words need, one each
+        for cut in range(1, len(rest) - need + 1):
+            if _abbreviates(rest[:cut], words[k]) and split(rest[cut:], k + 1, long_piece or cut > 1):
+                return True
+        return False
+
+    return split(short, 0, False)
+
+
+# How many words a run-together abbreviation may stand for.
+_MAX_SQUASHED = 4
+
+
+def _match_run(words: list[str], i: int, variant: list[str], k: int = 0) -> int | None:
+    """Where in ``words`` (from ``i``) a name written as ``variant[k:]`` ends, or None.
+
+    A word may abbreviate one word of the name ("natl" of "national"), stand for several run
+    together ("EJSTAT" for "Electronic Journal of Statistics"), or the name's word may stand for
+    several of the text's ("WIREs" for "Wiley Interdisciplinary Reviews").
+    """
+    if k == len(variant):
+        return i
+    if i >= len(words):
+        return None
+    if _abbreviates(words[i], variant[k]):
+        end = _match_run(words, i + 1, variant, k + 1)
+        if end is not None:
+            return end
+    for n in range(2, min(_MAX_SQUASHED, len(variant) - k) + 1):
+        if _squashes(words[i], variant[k : k + n]):
+            end = _match_run(words, i + 1, variant, k + n)
+            if end is not None:
+                return end
+    for n in range(2, min(_MAX_SQUASHED, len(words) - i) + 1):
+        if _squashes(variant[k], words[i : i + n]):
+            end = _match_run(words, i + n, variant, k + 1)
+            if end is not None:
+                return end
+    return None
+
+
 def _same_tokens(a: list[str], b: list[str]) -> bool:
     if not a or not b:
         return False
@@ -341,6 +409,8 @@ def _same_tokens(a: list[str], b: list[str]) -> bool:
     for x, y in ((a, b), (b, a)):
         if len(x) == 1 and len(x[0]) >= 3 and x[0] == _acronym(y):
             return True
+        if _match_run(x, 0, y) == len(x) and any(len(w) > 1 for w in x):
+            return True  # "EJSTAT" / "Electronic Journal of Statistics"
     return False
 
 
@@ -389,9 +459,10 @@ def find_journal(text: str, record: dict) -> tuple[bool, int | None]:
                 if w == variant[0]:
                     return True, spans[i][2]
             continue
-        for i in range(len(words) - n + 1):
-            if all(_abbreviates(words[i + k], variant[k]) for k in range(n)) and any(len(words[i + k]) > 1 for k in range(n)):
-                return True, spans[i + n - 1][2]
+        for i in range(len(words)):
+            end = _match_run(words, i, variant)
+            if end is not None and any(len(w) > 1 for w in words[i:end]):
+                return True, spans[end - 1][2]
         acronym = _acronym(variant)
         if len(acronym) >= 3:
             for i, w in enumerate(words):
@@ -404,6 +475,49 @@ def find_journal(text: str, record: dict) -> tuple[bool, int | None]:
         if len(joined) >= 6 and joined in squeezed:
             return True, None
     return False, None
+
+
+def book_title_named(text: str, title: str) -> bool:
+    """Whether reference-list ``text`` names a proceedings or book title word for word.
+
+    Every word of the title must be in the text, with a numeral (the year) found anywhere and an
+    acronym in the title written out in the text: "European Conference on Computer Vision, 2024"
+    names "Computer Vision – ECCV 2024", but "International Conference on Artificial Neural
+    Networks" does not name "Artificial Neural Networks and Machine Learning – ICANN 2025".
+    """
+    wanted = [t for t in journal_tokens(title) if not t.isdigit()]
+    if len(wanted) < 2:
+        return False
+    words = [w for w, _, _ in _word_spans(text)]
+    if not words:
+        return False
+    plain = set(words)
+    for token in wanted:
+        if token in plain or any(len(w) > 1 and _abbreviates(w, token) for w in words):
+            continue
+        if len(token) >= 3 and any(_acronym(words[i : i + len(token)]) == token for i in range(len(words) - len(token) + 1)):
+            continue
+        return False
+    return True
+
+
+def chapter_book_named(text: str, record: dict) -> bool:
+    """Whether reference-list ``text`` names a book chapter's book (or its series, as before)."""
+    containers = record_containers(record)
+    if find_journal(text, record)[0]:
+        return True
+    for name in containers[1:]:
+        if find_journal(text, {"container-title": [name]})[0] or book_title_named(text, name):
+            return True
+    return bool(containers) and book_title_named(text, containers[0])
+
+
+def _book_shown(record: dict) -> str:
+    """A chapter's book for a message: the book, then its series in parentheses."""
+    containers = record_containers(record)
+    if len(containers) > 1:
+        return f"{containers[-1]} ({', '.join(containers[:-1])})"
+    return containers[0] if containers else ""
 
 
 # --- authors ---------------------------------------------------------------------------------
@@ -503,6 +617,8 @@ _VOL_WORD = re.compile(r"\bvol(?:ume)?\.?\s*(\d{1,5})", re.IGNORECASE)
 _ISSUE_WORD = re.compile(r"\b(?:no|num|number|issue)\.?\s*(\d{1,5})\b", re.IGNORECASE)
 _PAGES_WORD = re.compile(r"\bpp?\.\s*([A-Za-z]{0,2}\d{1,8})(?:\s*[-–—]+\s*([A-Za-z]{0,2}\d{1,8}))?", re.IGNORECASE)
 _YEARISH = re.compile(r"^(?:1[89]|20)\d\d$")
+# ACM's article-number pages: "17:1-17:18" is article 17, its pages 1 to 18 (also "17:1--17:18").
+_ARTICLE_PAGES = re.compile(r"(?<![\d.])(\d{1,6}):(\d{1,6})\s*[-–—]+\s*(\d{1,6}):(\d{1,6})(?!\d)")
 
 
 @dataclass
@@ -512,12 +628,18 @@ class CitedNumbers:
     first_page: str = ""
     last_page: str = ""
     numbers: set = field(default_factory=set)
+    article: str = ""
 
 
 def cited_numbers(tail: str) -> CitedNumbers:
     """The volume, issue, and first page a reference-list entry gives after its journal name."""
     tail = _LINKS.sub(" ", tail)
     out = CitedNumbers(numbers={d.lstrip("0") or "0" for d in re.findall(r"\d+", tail)})
+    m = _article_pages(tail)
+    if m:
+        # "7(3):17:1-17:18": read on as "7(3):1-18", with article 17 kept aside.
+        out.article = m.group(1)
+        tail = tail[: m.start()] + f"{m.group(2)}-{m.group(4)}" + tail[m.end() :]
     m = _VOL_WORD.search(tail)
     if m:
         out.volume = m.group(1)
@@ -549,6 +671,11 @@ def cited_numbers(tail: str) -> CitedNumbers:
     return out
 
 
+def _article_pages(text: str) -> re.Match | None:
+    """The first ACM-style "article:first-article:last" page range in ``text`` (both article numbers the same)."""
+    return next((m for m in _ARTICLE_PAGES.finditer(text) if m.group(1) == m.group(3)), None)
+
+
 def _number_problems(cited: CitedNumbers, record: dict, *, tail_known: bool) -> tuple[list[str], list[str]]:
     """(differences, values missing) between the numbers an entry gives and the registered ones."""
     problems: list[str] = []
@@ -565,8 +692,13 @@ def _number_problems(cited: CitedNumbers, record: dict, *, tail_known: bool) -> 
         problems.append(f"issue is {cited.issue} but the work is in issue {issue}")
     registered_pages = {d for d in (_digits(first), _digits(article)) if d}
     shown = f"{first}-{last}" if first and last else first or article
-    if registered_pages and cited.first_page and _digits(cited.first_page) not in registered_pages:
-        problems.append(f"pages start at {cited.first_page} but the work is {'on pages ' + shown if first else 'article ' + shown}")
+    # An ACM entry gives both the article number and its own pages; a record has either.
+    cited_starts = {_digits(cited.first_page)} | ({_digits(cited.article)} if cited.article else set())
+    if registered_pages and cited.first_page and not cited_starts & registered_pages:
+        if cited.article and not first:
+            problems.append(f"article number is {cited.article} but the work is article {shown}")
+        else:
+            problems.append(f"pages start at {cited.first_page} but the work is {'on pages ' + shown if first else 'article ' + shown}")
     elif first and last and cited.first_page and cited.last_page and _digits(cited.first_page) == _digits(first):
         # The first page agrees, so the range is the work's; the end is held against the record's.
         cited_end, registered_end = full_last_page(cited.first_page, cited.last_page), full_last_page(first, last)
@@ -580,11 +712,15 @@ def _number_problems(cited: CitedNumbers, record: dict, *, tail_known: bool) -> 
 def _bib_numbers(entry: Entry) -> CitedNumbers:
     f = entry.fields
     pages = _strip_latex(f.get("pages", "")).strip()
+    article = ""
+    m = _article_pages(pages)
+    if m:
+        article, pages = m.group(1), f"{m.group(2)}-{m.group(4)}"
     parts = re.split(r"\s*[-–—]+\s*", pages, maxsplit=1) if pages else [""]
     first, last = parts[0], (parts[1] if len(parts) > 1 else "")
     if not first:
         first, last = _strip_latex(f.get("eid", "") or f.get("articleno", "") or f.get("article-number", "")).strip(), ""
-    return CitedNumbers(volume=_strip_latex(f.get("volume", "")).strip(), issue=_strip_latex(f.get("number", "") or f.get("issue", "")).strip(), first_page=first, last_page=last)
+    return CitedNumbers(volume=_strip_latex(f.get("volume", "")).strip(), issue=_strip_latex(f.get("number", "") or f.get("issue", "")).strip(), first_page=first, last_page=last, article=article)
 
 
 def full_last_page(first: str, last: str) -> str:
@@ -646,6 +782,8 @@ def _bib_comparison(m: Matched) -> tuple[list[str], list[str], list[str], list[s
 def _text_comparison(m: Matched) -> tuple[list[str], list[str], list[str], list[str], bool, list[str]]:
     """(differences, incomplete, missing numbers, author problems, wrong authors, publisher notes) for a reference-list entry."""
     text, record = re.sub(r"(\w)-\s+(\w)", r"\1\2", m.text), m.record
+    # "InEuropean Conference on ...": the space after "In" lost in the PDF's text.
+    text = re.sub(r"\bIn(?=[A-Z][a-z])", "In ", text)
     differences: list[str] = []
     incomplete: list[str] = []
     missing: list[str] = []
@@ -675,14 +813,19 @@ def _text_comparison(m: Matched) -> tuple[list[str], list[str], list[str], list[
             problems, absent = _number_problems(cited_numbers(text[end:]), record, tail_known=True)
             differences += problems
             missing += absent
-    if kind == "book-chapter" and journal:
-        named, _ = find_journal(text, record)
-        if not named:
-            incomplete.append(f"it is a book chapter but does not name the book, {journal}")
+    cited_years = [int(y) for y in re.findall(r"(?<![\d/.])(?:19|20)\d{2}(?![\d/])", _LINKS.sub(" ", text))]
+    found_years = record_years(record)
+    # A chapter dated years after the entry (an encyclopedia entry or a reprint with the same
+    # title, matched by the search) is not the work cited: "Neuro-Dynamic Programming. Athena
+    # Scientific, 1996" is the book, not the 2025 Encyclopedia of Optimization entry.
+    later_chapter = not m.doi and bool(found_years and cited_years) and all(min(found_years) - y > YEAR_TOLERANCE for y in cited_years)
+    if kind == "book-chapter" and journal and not later_chapter:
+        if not chapter_book_named(text, record):
+            incomplete.append(f"it is a book chapter but does not name the book, {_book_shown(record)}")
         editors = _people(record, "editor")
         if editors and not any(_matches_person(set(_normalize_text(text).split()), p) for p in editors):
             missing.append(f"editors {_listed([_registered_name(p) for p in editors])}")
-    if _is_book_record(record):
+    if _is_book_record(record) and not (later_chapter and kind == "book-chapter"):
         differences += _book_problems(edition_in_text(text), record)
         if publisher_named_in(_LINKS.sub(" ", text), record) is False:
             notes.append(f"it does not name the work's publisher, {' / '.join(record_publishers(record)[:3])} (it gives another, or none)")
@@ -700,6 +843,11 @@ def detail_findings(matched: list[Matched]) -> list[Finding]:
     """Compare each reference with its registered record field by field (see the module docstring)."""
     findings: list[Finding] = []
     for m in matched:
+        if is_deleted_doi_record(m.record):
+            # Crossref's placeholder is not the work; the entry's details cannot be held against it.
+            # What is wrong is the DOI itself: it leads to Crossref's deleted-DOI page.
+            findings.append(Finding(m.where, DETAILS, f"{m.label} cites DOI {m.doi or m.record.get('DOI', '')}, which Crossref lists as deleted: it leads to Crossref's deleted-DOI page, not the work. Replace it with the work's current DOI or URL", LEVEL_WARNING))
+            continue
         try:
             parts = _bib_comparison(m) if m.entry is not None else _text_comparison(m)
         except Exception:  # noqa: BLE001 -- an odd record leaves the entry unchecked, never accused

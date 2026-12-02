@@ -97,6 +97,8 @@ _CAPTION_TAIL = re.compile(r"\s*(?:[.:|\u2014-]|\s{2,}|$)|[ \t]*\r?\n|[ \t]+(?:[
 # "Figure 1, 15 patients": a count after the item, not a second item.
 _LIST_THEN_COUNT = re.compile(r"(.*\S)\s*,\s*\d{1,3}", re.DOTALL)
 _LOWERCASE_NEXT = re.compile(r"\s+(?!and\b|or\b)[a-z]")
+# The end of a line that a sentence runs on from: the line after it cannot open a caption.
+_RUNS_INTO = re.compile(r"(?<![\w-])(?:in|into|see|of|from|to|and|or|as|with|by|on|at|for|the|a|an|than|between|via|under|per|cf\.)[ \t]*$")
 # "Table 2 in 12 patients": the digits count something, not a reference.
 _COUNT_NOT_REFERENCE = re.compile(r"\s*(?:of|in|from)\s+\d+\s+[a-z]")
 
@@ -187,17 +189,23 @@ def mentions(text: str) -> list[Mention]:
             # A blank line also ends a paragraph, however the line above it ends (a long title, say).
             blank_above = text[len(before) : line_start].count("\n") >= 2
             caption = bool(_CAPTION_TAIL.match(text, m.end())) and (not before or blank_above or before[-1] in ".!?:)]\"'" or before[-1].isdigit() or len(previous) < short_line)
+            # A caption at the top of a page follows the running head, a line the PDF repeats on every page.
+            if not caption and _CAPTION_TAIL.match(text, m.end()) and len(previous.strip()) > 10:
+                if running_heads is None:
+                    running_heads = _repeated_lines(text)
+                caption = previous.strip() in running_heads
+            # A line ending in a preposition or conjunction runs on into this one, however short it is
+            # (a wrapfigure narrows the text): "illustrated in Figure 1 and" / "Figure 2. For all b > 0"
+            # (ICLR BeMtzSH1d7), "summarized in" / "Fig. 3. The barplots" (JV1eUVA6W7). Only the strong
+            # caption signs below (a colon, or a full stop with no space) outweigh it.
+            if caption and _RUNS_INTO.search(previous):
+                caption = False
             # "Table 1:Deep-prefill robustness ...": a colon right after the number opens a caption,
             # whatever the line above is (often text drawn inside the figure).
             caption = caption or (text[m.end(): m.end() + 1] == ":" and not re.search(r"\b(?:in|see|of|from|to|and)\s*$", before))
             # "Table 1.Main results ...": a full stop and a capital with no space between is a caption's
             # label (prose would have a space), whatever line the other column left above it.
             caption = caption or bool(re.match(r"\.[A-Z][a-z]", text[m.end(): m.end() + 3]))
-            # A caption at the top of a page follows the running head, a line the PDF repeats on every page.
-            if not caption and _CAPTION_TAIL.match(text, m.end()) and len(previous.strip()) > 10:
-                if running_heads is None:
-                    running_heads = _repeated_lines(text)
-                caption = previous.strip() in running_heads
         if not caption and _OTHER_AFTER.match(text, m.end()) and not _COUNT_NOT_REFERENCE.match(text, m.end()):
             continue  # another paper's figure: "Fig. 3 of ref. 12"
         for item in _expand(listing):
@@ -257,11 +265,15 @@ _DASH = r"\s*[\u2013\u2014-]\s*"
 _PANEL_ITEM = re.compile(rf"(S?)(\d{{1,3}})(?:([a-zA-Z])(?:{_DASH}(?:\1\2)?([a-zA-Z]))?|\(([a-zA-Z])(?:{_DASH}([a-zA-Z]))?\))?(?![\w])")
 # A bare letter (or range) continuing the previous item: the ", b" of "Fig. 2a, b".
 _PANEL_LETTER = re.compile(rf"([a-zA-Z])(?:{_DASH}([a-zA-Z]))?(?![\w])")
+# ... or in parentheses, as the item wrote its first one: the "(b)" of "Fig. 1(a) and (b)" (ICLR g2l9bg9DWx).
+_PANEL_PAREN_LETTER = re.compile(rf"\(([a-zA-Z])(?:{_DASH}([a-zA-Z]))?\)(?![\w(])")
 _PANEL_SEP = re.compile(r"\s*(,\s*(?:and\b|&)|,|;|and\b|&)\s*")
 _CELL_WORD = re.compile(r"\s+(?:cells?|lymphocytes?)\b", re.IGNORECASE)
 # Whose figure: "Fig. 3b of ref. 12", "Fig. 2a in Smith et al.", "(ref. 4, Fig. 1c)".
 _OTHER_AFTER = re.compile(r"\s*(?:of|in|from)\s+(?:refs?\b|\[|\(\d|\d|[A-Z][\w'-]+(?:\s+and\s+[A-Z][\w'-]+)?\s+(?:et\s+al|\(\d{4}|\d{4})|the\s+(?:original|cited|previous)|their\b|ours?\s+previous)")
-_OTHER_BEFORE = re.compile(r"(?:\brefs?\.?\s*\d+[\w\s,\u2013-]*|et\s+al\.?(?:\s*\(?\d{4}\)?)?|\[\d+[\d,\s\u2013-]*\])\s*[,;:]?\s*(?:see\s+)?$", re.IGNORECASE)
+# A narrative citation closed by its year and a comma ("Inspired by Liu et al. (2020), Figure 2(a) displays",
+# ICLR zCwTMRtASZ) ends a clause: the figure after it is the paper's own.
+_OTHER_BEFORE = re.compile(r"(?:\brefs?\.?\s*\d+[\w\s,\u2013-]*|et\s+al\.?(?:\s*\d{4}[a-z]?|\s*\(\d{4}[a-z]?\)(?!\s*,)|\s*\(\d{4}[a-z]?)?|\[\d+[\d,\s\u2013-]*\])\s*[,;:]?\s*(?:see\s+)?$", re.IGNORECASE)
 # How a panel is written in a message, per series.
 PANEL_NAMES = {"figure": "Fig. ", "table": "Table ", "supp_figure": "Supplementary Fig. ", "supp_table": "Supplementary Table ", "ed_figure": "Extended Data Fig. ", "ed_table": "Extended Data Table "}
 
@@ -284,6 +296,12 @@ def _letters(first: str, last: str | None) -> list[str]:
     return [first] + ([last] if last else [])
 
 
+def _roman_subpanels(text: str, word: str, number: str) -> bool:
+    """Whether the text cites the item's panels with roman numerals: "Fig. 5(ii)", "Fig. 5(b)(iii)"."""
+    head = re.escape(word[:3])
+    return bool(re.search(rf"\b{head}\w*\.?[~\u00a0]?\s*{re.escape(number)}\s*(?:\([a-zA-Z]\)\s*)?\((?:ii|iii|iv|vi)\)", text, re.IGNORECASE))
+
+
 def panel_mentions(text: str, series: str | None = None) -> list[PanelCite]:
     """Every citation of a panel ("Fig. 2a", "Supplementary Fig. 3b", "Table 1c") in ``text``, in order.
 
@@ -298,7 +316,7 @@ def panel_mentions(text: str, series: str | None = None) -> list[PanelCite]:
             continue
         prefix, word = start.group("prefix") or "", start.group("word")
         found: list[PanelCite] = []
-        pos, current, lettered, sep = start.end(), None, False, None
+        pos, current, lettered, parenthesized, sep = start.end(), None, False, False, None
         while True:
             item = _PANEL_ITEM.match(text, pos)
             if item:
@@ -306,10 +324,18 @@ def panel_mentions(text: str, series: str | None = None) -> list[PanelCite]:
                 if kind and kind.startswith("appendix_"):
                     kind = None  # panel order is checked within the main series only
                 first, last = (item.group(3), item.group(4)) if item.group(3) else (item.group(5), item.group(6))
-                current, lettered = (kind, int(item.group(2))), bool(first)
+                if first and not last and item.group(5) and first.lower() in "ivx" and _roman_subpanels(text, word, item.group(1) + item.group(2)):
+                    first = None  # "Fig. 5(i)" beside "Fig. 5(ii)": a roman sub-panel, not panel i (ICLR NqtYz3A8tQ)
+                current, lettered, parenthesized = (kind, int(item.group(2))), bool(first), bool(item.group(5))
                 if kind and first:
                     found += [PanelCite(kind, current[1], c, item.start()) for c in _letters(first, last)]
                 pos = item.end()
+            elif current is not None and current[0] and lettered and parenthesized and (letter := _PANEL_PAREN_LETTER.match(text, pos)):
+                # "Fig. 1(a) and (b)": a letter in parentheses is a panel, after "and" too; panels still run forward.
+                if found and (letter.group(1).isupper() != found[-1].letter.isupper() or letter.group(1).lower() <= found[-1].letter.lower()):
+                    break
+                found += [PanelCite(current[0], current[1], c, letter.start()) for c in _letters(letter.group(1), letter.group(2))]
+                pos = letter.end()
             elif current is not None and current[0] and lettered and (letter := _PANEL_LETTER.match(text, pos)):
                 # After "and", a bare letter must close the list ("Fig. 2a and b)") or be the
                 # next panel ("Fig. 2a and b show"), so "Fig. 2a and a control" is not read as one.
@@ -1010,6 +1036,9 @@ def _panel_run(letters: set[str]) -> list[str]:
 
 def caption_panels(legend: str) -> list[str]:
     """The panel letters a figure legend names, in order: "(a) ... (b) ..." or "a, Overview. b, Detail." -> ['a', 'b']."""
+    # A panel cited by number, "Figure 5(a)" or "10(c)", names another figure's panel (or this one's,
+    # from body text the legend ran into, ICLR ukiRIdgoIF), not a panel this legend labels.
+    legend = re.sub(r"\b(?:Fig(?:ure)?s?\.?|Tables?)\s*S?\d{1,3}\s?\([a-hA-H]\)|(?<=\d)\([a-hA-H]\)", " ", legend)
     letters = {next(g for g in m.groups() if g) for m in _CAPTION_PANEL.finditer(legend)}
     return _panel_run(letters)
 
@@ -1113,6 +1142,7 @@ def _caption_blocks(text: str, *, paragraphs: bool = False) -> list[tuple[Mentio
         offsets.append(pos)
         pos += len(line) + 1
     starts = {m.pos: m for m in mentions(text) if m.caption}
+    running_heads: set[str] | None = None
     for i, line in enumerate(lines):
         start = offsets[i]
         mention = next((m for p, m in starts.items() if start <= p < start + len(line) + 1), None)
@@ -1123,6 +1153,20 @@ def _caption_blocks(text: str, *, paragraphs: bool = False) -> list[tuple[Mentio
         for following in (lines[i + 1 : i + 2] if len(line.split()) <= 3 else []) if paragraphs else lines[i + 1 : i + 60]:
             if not following.strip() or _MENTION.match(following.strip()) and _CAPTION_TAIL.match(following.strip(), _MENTION.match(following.strip()).end()):
                 break
+            if not paragraphs:
+                # A caption never runs over a page: a page number and the running head after it end it
+                # (a line number of a review copy, with no running head after it, does not). Nor does a
+                # sentence that ended go on with a lowercase word: that is the body text the float interrupted
+                # ("... teacher CNN." / "truth value matrix of ...", ICLR ukiRIdgoIF, whose Figure 4 legend
+                # otherwise took in the next page's Figure 5 panel labels). A panel label ("b, Detail"), a
+                # statistic ("p < 0.05"), or "siRNA" opening the line is the legend going on.
+                if re.fullmatch(r"\s*\d{1,3}\s*", following):
+                    if running_heads is None:
+                        running_heads = _repeated_lines(text)
+                    if (lines[i + len(body) + 1] if i + len(body) + 1 < len(lines) else "").strip() in running_heads:
+                        break
+                if re.search(r"(?<![\w.])(?!(?:etc|resp|approx|cf|vs|al|e\.g|i\.e)\.)[A-Za-z]{3,}[.!?][\"')\u201d]?[ \t]*$", body[-1]) and re.match(r"\s*[a-z]{2,}(?![\w-])", following):
+                    break
             body.append(following)
             if following.rstrip().endswith(".") and len(following) < 0.6 * typical:
                 break  # a short last line: the paragraph ends here
@@ -1225,6 +1269,22 @@ def _caption_words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", (text[label.end() :] if label else text).lower())
 
 
+_CONTINUED = {"continued", "cont", "contd"}
+
+
+def _without_continuations(versions: list[list[str]]) -> list[list[str]]:
+    """A table's caption repeated on the next page with "(Continued)" after it (ICLR PtPYZYfa0h) is the same item, not a second one.
+
+    A version is dropped when it says "continued" near its start and opens with the same words as another version.
+    """
+    def continues(v: list[str], other: list[str]) -> bool:
+        k = min(6, len(v), len(other))
+        return k >= 3 and v[:k] == other[:k]
+
+    kept = [v for i, v in enumerate(versions) if not (_CONTINUED & set(v[:40]) and any(continues(v, o) for j, o in enumerate(versions) if j != i and not _CONTINUED & set(o[:40])))]
+    return kept or versions[:1]
+
+
 def duplicate_caption_problems(found: list[Caption]) -> list[str]:
     """Numbers two captions share, and caption texts two numbers share, as sentences."""
     numbered: dict[tuple[str, int], list[list[str]]] = {}
@@ -1241,6 +1301,7 @@ def duplicate_caption_problems(found: list[Caption]) -> list[str]:
             worded.setdefault(tuple(words), []).append(item)
     problems = []
     for (series, number), versions in numbered.items():
+        versions = _without_continuations(versions)
         if len(versions) > 1:
             name = f"{_NAMES[series]} {number}"
             same = all(v == versions[0] for v in versions)

@@ -399,6 +399,36 @@ def _table_cells(paragraph: str, m: re.Match[str]) -> bool:
 _SYMBOL_NEIGHBOUR = re.compile(r"[^\w\s.,;:!?'\"()\[\]\u2018\u2019\u201c\u201d-]")
 
 
+# What "end" closes in an algorithm listing ("end for", "end while").
+_BLOCK_KEYWORDS = frozenset({"for", "while", "if", "function", "procedure", "loop"})
+
+
+def _acronym_and_word(first: str, second: str) -> bool:
+    """Whether one of two same-spelled words is an all-caps acronym and the other is not ("OF of")."""
+    return len(first) > 1 and first.isupper() != second.isupper()
+
+
+def _line(text: str, i: int) -> str:
+    """The line of ``text`` that holds position ``i``."""
+    return text[text.rfind("\n", 0, i) + 1: (text.find("\n", i) + 1 or len(text) + 1) - 1]
+
+
+def _figure_labels(paragraph: str, m: re.Match[str]) -> bool:
+    """Whether the repeat ``m`` in a PDF's text is lettering in a figure, not prose.
+
+    Labels sit on lines of their own: "noise noise" alone on a line (one label on each of two
+    arrows), "ms" on each of four lines (a bar chart's units), or a label line ending in the word
+    and a short label under it ("...Residual-Guided Diffusion" over "diffusion steps") (ICLR 2026 audit).
+    Prose runs on: its lines are long, and a short last line ends a sentence.
+    """
+    first, second = _line(paragraph, m.start()), _line(paragraph, m.end() - 1)
+    if "\n" not in m.group(2):
+        return first.strip() == m.group(0)  # both on one line with nothing else
+    if first.strip() == m.group(1) or second.strip() == m.group(3):
+        return True  # each word on a line of its own
+    return len(second.split()) <= 3 and not re.search(r"[.!?:;,]", second)
+
+
 def repeated_words(paragraph: str, *, pdf: bool = False) -> list[str]:
     """The same word twice in a row, ignoring case. Across a line break only when the second is lower case."""
     found = []
@@ -412,7 +442,11 @@ def repeated_words(paragraph: str, *, pdf: bool = False) -> list[str]:
             continue
         if "\n" in m.group(2) and not m.group(3)[0].islower():
             continue  # a heading followed by a sentence that starts with the same word
-        if pdf and _table_cells(paragraph, m):
+        if _acronym_and_word(m.group(1), m.group(3)):
+            continue  # "Y-axis denotes OF of this question": the acronym OF, then the preposition (ICLR 2026 audit)
+        if word in _BLOCK_KEYWORDS and re.search(r"(?<![\w-])end\s*$", paragraph[: m.start()], re.IGNORECASE):
+            continue  # "11: end for" closing an algorithm box, run into body text that starts with "for"
+        if pdf and (_table_cells(paragraph, m) or _figure_labels(paragraph, m)):
             continue
         found.append(_snippet(paragraph, m.start(), m.end(), _mark))
     return found
@@ -540,11 +574,66 @@ def misspellings() -> dict[str, list[str]] | None:
     return table
 
 
-_WORD = re.compile(r"(?<![\w\-/.@'\u2019])[A-Za-z]+(?:['\u2019][a-z]+)?(?![\w\-/@])")
+# A spacing accent before the letters is part of the word: pdftotext gives "Körding" as "K¨ording", whose
+# tail "ording" is no misspelling (ICLR 2026 audit). Combining marks after them likewise.
+_ACCENTS = "\u00a8\u00b4\u00b8\u00af`\u02c6-\u02dd\u0300-\u036f"
+_WORD = re.compile(rf"(?<![\w\-/.@'\u2019{_ACCENTS}])[A-Za-z]+(?:['\u2019][a-z]+)?(?![\w\-/@{_ACCENTS}])")
 
 
 # Math beside a word makes it a symbol ("R^{d_out x r}" extracts as "R dout×r").
 _MATH_NEAR = re.compile(r"[\u00d7\u2208\u2200-\u22ff=^_\u0370-\u03ff]")
+
+
+_vocabularies: dict[int, frozenset[str]] = {}
+
+
+def _vocabulary(table: dict[str, list[str]]) -> frozenset[str]:
+    """The correct words codespell suggests, lower case: about 19,000 common English words."""
+    vocab = _vocabularies.get(id(table))
+    if vocab is None:
+        vocab = _vocabularies[id(table)] = frozenset(f.lower() for fixes in table.values() for f in fixes)
+    return vocab
+
+
+_LETTERS = re.compile(r"(?<![^\W\d_])[A-Za-z]+(?![^\W\d_])")
+# Endings that make an inflection of a word ("embeddings", "tokenized"), not a symbol run into it.
+_INFLECTION_TAILS = ("s", "d", "r", "y", "ed", "er", "ly", "al", "es", "en", "ic")
+# How many other words run into a math symbol make a page's extraction one that glues them.
+_GLUE_EVIDENCE = 3
+
+
+def _symbol_glued(word: str, vocab: frozenset[str], table: dict[str, list[str]]) -> bool:
+    """Whether ``word`` reads as a known word with a one- or two-letter symbol run into it ("conceptci", "andF")."""
+    if not word[0].islower() or word.lower() in vocab or word.lower() in table:
+        return False
+    for k in (1, 2):
+        stem, tail = word[:-k], word[-k:]
+        if len(stem) >= 2 and stem.lower() in vocab and tail.lower() not in _INFLECTION_TAILS and tail[-1] not in "sdry":
+            return True
+    return False
+
+
+def _glued_symbol(text: str, m: re.Match[str], table: dict[str, list[str]]) -> bool:
+    """Whether the "misspelling" at ``m`` is a word and a one-letter math symbol extraction ran together.
+
+    The word less its last letter must be a known word ("all" + k), the letter must stand alone elsewhere
+    on the page, and the page must show other words with a symbol run into them; a lone "andd" in prose
+    stays a typo.
+    """
+    word = m.group(0)
+    vocab = _vocabulary(table)
+    if len(word) < 4 or word[:-1].lower() not in vocab or word[-1] in "aI":
+        return False
+    # The symbol stands alone elsewhere on the page ("x ∈ R^{n×d}"), as a variable does.
+    if not re.search(rf"(?<![^\W\d_]){word[-1]}(?![^\W\d_])", text[: m.start()] + " " + text[m.end():]):
+        return False
+    evidence = 0
+    for w in _LETTERS.finditer(text):
+        if w.start() != m.start() and _symbol_glued(w.group(0), vocab, table):
+            evidence += 1
+            if evidence >= _GLUE_EVIDENCE:
+                return True
+    return False
 
 
 def _extraction_artifact(text: str, m: re.Match[str], table: dict[str, list[str]]) -> bool:
@@ -566,6 +655,10 @@ def _extraction_artifact(text: str, m: re.Match[str], table: dict[str, list[str]
         return True
     # "levelin vivoand": an italic phrase glued to its neighbours, as PDF extraction leaves it.
     if any(" " in f for f in fixes) and re.search(r"[a-z]{3}(?:and|the|of|or|in|to)\b", text[m.end(): m.end() + 30]):
+        return True
+    # "allk", "indext", "parth": a word and an inline math symbol after it ("all $k$ embeddings", "the time
+    # index $t$"), on a page whose extraction runs other math symbols into words too ("conceptci", "whereg").
+    if _glued_symbol(text, m, table):
         return True
     line_start = text[: m.start()].rstrip(" \t")
     return len(m.group(0)) <= 4 and m.group(0).lower() not in _SHORT_TYPOS and line_start.endswith("\n") and bool(re.search(r"[a-z]\s*$", line_start[:-1]))
