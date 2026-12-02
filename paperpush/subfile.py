@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -487,6 +488,50 @@ def resolve_relative_path(raw: str, base: Path) -> str:
         # Not a usable path at all; the validate file checks report it.
         pass
     return text
+
+
+def relativize_path(raw: str, base: str | Path) -> str:
+    """The form of one upload path to store in a .sub that lives in ``base``.
+
+    A file inside ``base`` (or a folder below it) is written relative to it,
+    so the .sub keeps working when its folder is moved, copied (transfer,
+    revisions), or sent to a co-author, and does not carry the author's home
+    directory. A file elsewhere keeps an absolute path. A relative path is
+    taken as relative to the working directory when the file exists there;
+    a path that names no existing file is left as written.
+    """
+    text = raw.strip()
+    if not text:
+        return raw
+    try:
+        p = Path(text).expanduser()
+        if not p.is_absolute():
+            if not p.exists():
+                return text
+            p = Path.cwd() / p
+        base_path = Path(base).expanduser()
+        for file_str, base_str in ((os.path.abspath(p), os.path.abspath(base_path)), (os.path.realpath(p), os.path.realpath(base_path))):
+            if os.path.commonpath([file_str, base_str]) == base_str:
+                return Path(os.path.relpath(file_str, base_str)).as_posix()
+        return os.path.abspath(p)
+    except (RuntimeError, OSError, ValueError):
+        return text
+
+
+def relativize_value(field_type: str, value: str, base: str | Path) -> str:
+    """Apply :func:`relativize_path` to a ``file`` value or each ``filelist`` line's path."""
+    if field_type == "file":
+        return relativize_path(value, base)
+    if field_type != "filelist":
+        return value
+    lines = []
+    for line in value.splitlines():
+        head, sep, rest = line.partition("|")
+        if not head.strip():
+            lines.append(line)
+            continue
+        lines.append(relativize_path(head, base) + (" " + sep + rest if sep else ""))
+    return "\n".join(lines)
 
 
 def resolve_paths(sub: SubFile, base: str | Path) -> SubFile:

@@ -216,3 +216,6 @@ steps.py
 manuscript/
 # Standalone copies of the paper figures/tables (manuscript_figures/scripts/build_all.py)
 manuscript_figures/
+
+# Local opt-in hook that refreshes the installed Claude Code plugin
+.githooks/post-commit

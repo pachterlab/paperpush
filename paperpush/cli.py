@@ -2824,9 +2824,8 @@ def _cmd_autofill(args: argparse.Namespace) -> int:
 
     confirm_attestations = getattr(args, "confirm_attestations", False)
     keep_existing = getattr(args, "keep_existing", False)
-    result = autofill(text, venue, extraction, manuscript_dir=search_dirs, min_confidence=args.min_confidence, confirm_attestations=confirm_attestations, keep_existing=keep_existing)
-
     out_path = Path(args.output) if args.output else sub_path
+    result = autofill(text, venue, extraction, manuscript_dir=search_dirs, min_confidence=args.min_confidence, confirm_attestations=confirm_attestations, keep_existing=keep_existing, sub_dir=out_path.parent)
     if args.dry_run:
         print(f"(dry run -- {out_path} not written)\n")
     else:
@@ -2855,7 +2854,7 @@ def _autofill_in_browser(args: argparse.Namespace, input_dirs: list[Path], input
     field at the manuscript found among the inputs when it is empty, and
     opens the page, which starts autofill straight away.
     """
-    from .subfile import parse, render_template, replace_scalar
+    from .subfile import parse, relativize_path, render_template, replace_scalar
 
     try:
         from .web.app import manuscript_field
@@ -2891,7 +2890,7 @@ def _autofill_in_browser(args: argparse.Namespace, input_dirs: list[Path], input
         if manuscript is None and input_files:
             manuscript = input_files[0]
         if manuscript is not None and manuscript.is_file():
-            text = replace_scalar(text, field.id, str(manuscript))
+            text = replace_scalar(text, field.id, relativize_path(str(manuscript), out_path.parent))
     out_path.write_text(text, encoding="utf-8")
     return _open_web(out_path, manuscript_dirs=search_dirs, action="autofill")
 
@@ -3167,7 +3166,7 @@ def _cmd_format(args: argparse.Namespace) -> int:
     """Reformat a manuscript for a venue: its template when one can be found, else its layout rules."""
     from . import formatter
     from .requirements_check import manuscript_files
-    from .subfile import find_subfile, load, replace_scalar
+    from .subfile import find_subfile, load, relativize_path, replace_scalar
 
     values: dict[str, str] = {}
     sub_path = None
@@ -3243,7 +3242,7 @@ def _cmd_format(args: argparse.Namespace) -> int:
         return 1
     if args.update_sub and sub_path is not None and manuscript_field is not None:
         text = sub_path.read_text(encoding="utf-8")
-        sub_path.write_text(replace_scalar(text, manuscript_field.id, str(result.upload)), encoding="utf-8")
+        sub_path.write_text(replace_scalar(text, manuscript_field.id, relativize_path(str(result.upload), sub_path.parent)), encoding="utf-8")
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))
         return 0
@@ -3274,7 +3273,7 @@ def _cmd_convert(args: argparse.Namespace) -> int:
     """Convert a manuscript between Markdown, Word, and LaTeX."""
     from . import convert
     from .requirements_check import _fields_for, manuscript_files
-    from .subfile import find_subfile, load, replace_scalar
+    from .subfile import find_subfile, load, relativize_path, replace_scalar
 
     sub_path = None
     manuscript_field = None
@@ -3318,7 +3317,7 @@ def _cmd_convert(args: argparse.Namespace) -> int:
         return 1
     if args.update_sub and sub_path is not None and manuscript_field is not None:
         text = sub_path.read_text(encoding="utf-8")
-        sub_path.write_text(replace_scalar(text, manuscript_field.id, str(result.upload)), encoding="utf-8")
+        sub_path.write_text(replace_scalar(text, manuscript_field.id, relativize_path(str(result.upload), sub_path.parent)), encoding="utf-8")
     failed = args.strict and not result.clean
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))

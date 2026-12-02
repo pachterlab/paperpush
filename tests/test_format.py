@@ -304,7 +304,8 @@ def test_cli_update_sub_with_manuscript_flag(tmp_path, venue, monkeypatch, capsy
     sub = tmp_path / "testj.sub.txt"
     sub.write_text("@venue: testj\nmanuscript_file: ms.pdf\n", encoding="utf-8")
     assert cli.main(["format", str(sub), "--manuscript", str(src), "--update-sub", "--no-browser"]) == 0
-    assert f"manuscript_file: {tmp_path / 'formatted_testj' / 'ms_testj.docx'}" in sub.read_text()
+    # Stored relative to the .sub, since the new file is inside its folder.
+    assert "manuscript_file: formatted_testj/ms_testj.docx" in sub.read_text()
 
 
 def test_zip_bundle_upload_is_the_new_zip(tmp_path, venue):

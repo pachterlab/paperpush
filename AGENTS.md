@@ -342,7 +342,9 @@ defaults to `--engine manual`, which applies the `values.json` **you** wrote. So
      subfield blank (keep the `|`) rather than inventing an email or ORCID.
    - `filemap`: use **absolute paths**; only the leading path segment is
      resolved, so extra columns (`| label`, or bioRxiv `| type | linktext`) are
-     preserved as written.
+     preserved as written. The core then stores each path relative to the
+     `.sub`'s folder when the file is inside it (absolute otherwise), so a
+     `.sub` that is moved, copied, or shared keeps naming the right files.
    - `confidence`: `high` = copied verbatim / unambiguous file match; `medium` =
      inferred, reformatted, or a classification; `low` = a genuine guess. When
      unsure, lower the confidence rather than guessing high.

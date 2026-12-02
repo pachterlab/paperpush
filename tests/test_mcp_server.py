@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from paperpush.subfile import load as subfile_load
+
 from paperpush import credentials, mcp_server
 from paperpush.database import get_venue, list_venues
 
@@ -196,7 +198,9 @@ def test_autofill_resolves_file_paths_against_the_manuscript_dir(tmp_path, manus
         values=_values(manuscript_file=manuscript_pdf.name),
     )
     written = next(o for o in result["filled"] + result["needs_review"] if o["id"] == "manuscript_file")
-    assert written["value"] == str(manuscript_pdf)
+    # The file sits beside the .sub, so the .sub names it relative to its own folder.
+    assert written["value"] == manuscript_pdf.name
+    assert subfile_load(path).values["manuscript_file"] == str(manuscript_pdf)
 
 
 def test_autofill_never_touches_a_policy_field(tmp_path, manuscript_pdf):

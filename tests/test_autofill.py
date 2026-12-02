@@ -1190,3 +1190,70 @@ def test_single_file_field_given_several_paths_keeps_the_main_document(tmp_path)
     (tmp_path / "fig.png").write_bytes(b"x")
     value = "\n".join(["fig.png", "refs.bib", "paper.tex"] + ["very_long_name_%03d.png" % i for i in range(40)])
     assert _resolve_filemap(field, value, [tmp_path]) == str(tmp_path / "paper.tex")
+
+
+# --- paths stored relative to the .sub --------------------------------------
+
+
+def test_relativize_path_inside_and_outside_the_sub_folder(tmp_path):
+    sub_dir = tmp_path / "paper"
+    (sub_dir / "figures").mkdir(parents=True)
+    fig = sub_dir / "figures" / "fig1.png"
+    fig.write_bytes(b"x")
+    outside = tmp_path / "lab" / "shared.pdf"
+    outside.parent.mkdir()
+    outside.write_bytes(b"x")
+    assert subfile.relativize_path(str(fig), sub_dir) == "figures/fig1.png"
+    assert subfile.relativize_path(str(outside), sub_dir) == str(outside)
+    # A path that names no file is left as written, for validation to report.
+    assert subfile.relativize_path("missing.pdf", sub_dir) == "missing.pdf"
+    assert subfile.relativize_value("filelist", f"{fig} | Figure 1\n{outside} | Figure 2", sub_dir) == f"figures/fig1.png | Figure 1\n{outside} | Figure 2"
+
+
+def test_autofill_stores_paths_relative_to_the_sub(skeleton, tmp_path):
+    (tmp_path / "figures").mkdir()
+    (tmp_path / "paper.pdf").write_bytes(b"%PDF-1.4\n" + b"x" * 2000)
+    (tmp_path / "figures" / "fig1.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 50)
+    result = af.autofill(
+        skeleton,
+        BIORXIV,
+        _extract(
+            {"id": "manuscript_file", "value": str(tmp_path / "paper.pdf"), "confidence": "high"},
+            {"id": "figure_files", "value": f"{tmp_path / 'figures' / 'fig1.png'} | Figure 1", "confidence": "high"},
+        ),
+        manuscript_dir=tmp_path,
+        sub_dir=tmp_path,
+    )
+    values = parse(result.text).values
+    assert values["manuscript_file"] == "paper.pdf"
+    assert values["figure_files"] == "figures/fig1.png | Figure 1"
+    # The form check resolves them against the .sub's folder, not the cwd.
+    assert not any(i.is_error and i.field in ("manuscript_file", "figure_files") for i in result.issues)
+
+
+def test_autofill_rewrites_an_absolute_path_to_the_same_file_as_unchanged(skeleton, tmp_path):
+    pdf = tmp_path / "paper.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n" + b"x" * 2000)
+    text = subfile.replace_scalar(skeleton, "manuscript_file", str(pdf))
+    result = af.autofill(text, BIORXIV, _extract({"id": "manuscript_file", "value": "paper.pdf", "confidence": "high"}), manuscript_dir=tmp_path, keep_existing=True, sub_dir=tmp_path)
+    assert result.outcomes[0].action == af.UNCHANGED
+    assert parse(result.text).values["manuscript_file"] == "paper.pdf"
+
+
+def test_copied_folder_uses_its_own_files(tmp_path, monkeypatch):
+    """A .sub copied with its files (transfer, revisionN/) names the copies, not the originals."""
+    import shutil
+
+    original = tmp_path / "paper"
+    original.mkdir()
+    (original / "paper.pdf").write_bytes(b"%PDF-1.4\n" + b"x" * 2000)
+    values = tmp_path / "values.json"
+    values.write_text(json.dumps({"fields": [{"id": "manuscript_file", "value": str(original / "paper.pdf"), "confidence": "high"}]}), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert main(["subfile", "biorxiv", "-o", str(original / "biorxiv.sub")]) == 0
+    assert main(["autofill", str(original / "biorxiv.sub"), "-p", str(original), "--values", str(values)]) == 0
+    assert "manuscript_file: paper.pdf" in (original / "biorxiv.sub").read_text()
+
+    copy = tmp_path / "revision1"
+    shutil.copytree(original, copy)
+    assert subfile.load(copy / "biorxiv.sub").values["manuscript_file"] == str((copy / "paper.pdf").resolve())

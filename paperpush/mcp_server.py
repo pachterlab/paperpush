@@ -414,7 +414,7 @@ def format_manuscript(
     """
     from . import formatter
     from .requirements_check import manuscript_files
-    from .subfile import load, replace_scalar
+    from .subfile import load, relativize_path, replace_scalar
 
     values: dict[str, str] = {}
     sub_path = None
@@ -448,7 +448,7 @@ def format_manuscript(
         raise ValueError(str(exc)) from exc
     out = result.to_dict()
     if update_subfile and sub_path is not None and field is not None:
-        sub_path.write_text(replace_scalar(sub_path.read_text(encoding="utf-8"), field.id, str(result.upload)), encoding="utf-8")
+        sub_path.write_text(replace_scalar(sub_path.read_text(encoding="utf-8"), field.id, relativize_path(str(result.upload), sub_path.parent)), encoding="utf-8")
         out["subfile_updated"] = {"subfile": str(sub_path), "field": field.id}
     return out
 
@@ -486,7 +486,7 @@ def convert_manuscript(
     """
     from . import convert
     from .requirements_check import _fields_for, manuscript_files
-    from .subfile import load, replace_scalar
+    from .subfile import load, relativize_path, replace_scalar
 
     sub_path = None
     field = None
@@ -508,7 +508,7 @@ def convert_manuscript(
         raise ValueError(str(exc)) from exc
     out = result.to_dict()
     if update_subfile and sub_path is not None and field is not None:
-        sub_path.write_text(replace_scalar(sub_path.read_text(encoding="utf-8"), field.id, str(result.upload)), encoding="utf-8")
+        sub_path.write_text(replace_scalar(sub_path.read_text(encoding="utf-8"), field.id, relativize_path(str(result.upload), sub_path.parent)), encoding="utf-8")
         out["subfile_updated"] = {"subfile": str(sub_path), "field": field.id}
     return out
 
@@ -1075,9 +1075,8 @@ def autofill_subfile(
     except (TypeError, AttributeError, ValueError) as exc:
         raise ValueError(f"`values` is not a valid extraction payload: {exc}") from exc
 
-    result = _apply_autofill(text, venue, extraction, manuscript_dir=directory, min_confidence=min_confidence, keep_existing=keep_existing)
-
     out_path = _resolve(output, str(directory)) if output else sub_path
+    result = _apply_autofill(text, venue, extraction, manuscript_dir=directory, min_confidence=min_confidence, keep_existing=keep_existing, sub_dir=out_path.parent)
     if not dry_run:
         try:
             out_path.parent.mkdir(parents=True, exist_ok=True)

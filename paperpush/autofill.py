@@ -58,7 +58,7 @@ from dataclasses import field as _dc_field
 from pathlib import Path
 
 from .database import Field, Venue
-from .subfile import _MULTILINE_TYPES, _format_default, is_attestation, parse, replace_block, replace_scalar
+from .subfile import _MULTILINE_TYPES, _format_default, is_attestation, parse, relativize_value, replace_block, replace_scalar, resolve_paths, resolve_relative_path
 from .validate import Issue, _truthy_bool, validate
 
 logger = logging.getLogger(__name__)
@@ -411,6 +411,16 @@ def _existing_value(values: dict[str, str], field: Field) -> str:
     return raw
 
 
+def _same_files(previous: str, value: str, field: Field, sub_dir: str | Path) -> bool:
+    """Whether ``previous`` (as the .sub holds it) names the same files as ``value``, in another form."""
+    base = Path(sub_dir).expanduser().resolve()
+    lines = []
+    for line in previous.splitlines():
+        head, sep, rest = line.partition("|")
+        lines.append(resolve_relative_path(head, base) + (" " + sep + rest if sep else ""))
+    return _normalize(relativize_value(field.type, "\n".join(lines), sub_dir)) == _normalize(value)
+
+
 def _write_field(text: str, field: Field, value: str) -> str:
     """Write ``value`` into ``field`` using the right surgical helper."""
     if field.type in _MULTILINE_TYPES:
@@ -426,6 +436,7 @@ def autofill(
     min_confidence: str = "low",
     confirm_attestations: bool = False,
     keep_existing: bool = False,
+    sub_dir: str | Path | None = None,
 ) -> AutofillResult:
     """Apply ``extraction`` to the ``.sub`` ``text`` for ``venue``.
 
@@ -452,6 +463,13 @@ def autofill(
     that already holds a value (other than its template default) as it is,
     reporting the differing proposal as ``KEPT``: use it to update a ``.sub``
     the author has edited by hand without losing those edits.
+
+    ``sub_dir`` is the folder the ``.sub`` is written to. With it, every file
+    path written is stored relative to that folder when the file is inside it
+    (absolute otherwise), so the ``.sub`` survives being moved, copied, or
+    shared; a path already in the file that names the same file in the other
+    form counts as unchanged and is rewritten in the relative form. Without
+    it, paths are written as resolved.
     """
     by_id = {f.id: f for f in venue.fields}
     floor = _CONFIDENCE_ORDER.get(min_confidence.lower(), 0)
@@ -482,6 +500,8 @@ def autofill(
         value = prop.value
         if role == FILEMAP:
             value = _resolve_filemap(field, value, search_dirs)
+            if sub_dir is not None:
+                value = relativize_value(field.type, value, sub_dir)
 
         if not value.strip():
             outcomes.append(Outcome(field.id, field.label, SKIPPED_EMPTY, confidence=confidence, source=prop.source, note="no value to write"))
@@ -492,6 +512,11 @@ def autofill(
             continue
 
         previous = _existing_value(current, field)
+        if previous and role == FILEMAP and sub_dir is not None and previous != _normalize(value) and _same_files(previous, value, field, sub_dir):
+            # The same file(s), written in the other form: store the relative form.
+            result = _write_field(result, field, value)
+            outcomes.append(Outcome(field.id, field.label, UNCHANGED, value=value, confidence=confidence, source=prop.source, note="already in the .sub (path now stored relative to the .sub)", previous=previous))
+            continue
         if previous and _normalize(value) == previous:
             outcomes.append(Outcome(field.id, field.label, UNCHANGED, value=value, confidence=confidence, source=prop.source, note="already in the .sub", previous=previous))
             continue
@@ -514,7 +539,11 @@ def autofill(
         result, attest_outcomes = _confirm_attestations(result, venue)
         outcomes.extend(attest_outcomes)
 
-    issues = validate(parse(result), venue, **FORM_CHECKS_ONLY)
+    parsed = parse(result)
+    if sub_dir is not None:
+        # Relative paths in the .sub are relative to its folder, not the working directory.
+        parsed = resolve_paths(parsed, sub_dir)
+    issues = validate(parsed, venue, **FORM_CHECKS_ONLY)
     logger.info("autofill %s: %d filled, %d to review, %d unchanged, %d kept, %d skipped, %d " "validation issue(s)", venue.slug, sum(1 for o in outcomes if o.action == FILLED), sum(1 for o in outcomes if o.action == REVIEW), sum(1 for o in outcomes if o.action == UNCHANGED), sum(1 for o in outcomes if o.action == KEPT), sum(1 for o in outcomes if o.action.startswith("skipped") or o.action == UNKNOWN), len(issues))
     return AutofillResult(text=result, outcomes=outcomes, issues=issues)
 
