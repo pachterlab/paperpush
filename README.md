@@ -371,6 +371,7 @@ Here are a few possibilities, in order of decreasing ease of resolution:
 - The submission portal has changed since the last time the venue was tested. You can run the unit test listed above to see if this is the case. If so, please open an issue with the error message.
 
 *Can I still use PaperPush if my venue is not listed?*
+
 Yes! PaperPush can still validate manuscript files with up to 132 general validation checks. You can do this in the following ways:
 - AI agent: Run the skill `/paperpush-validate Validate my manuscript in /PATH/TO/MANUSCRIPT/DIRECTORY with PaperPush.` for general checks, or `/paperpush-prepare-submission Prepare my manuscript in /PATH/TO/MANUSCRIPT/DIRECTORY for submission to VENUE_NAME with PaperPush.` for venue-specific checks in which the agent can retrieve guidelines from the venue's website.
 - Website: Choose the "General" venue option and upload your manuscript files/directory for general checks.
