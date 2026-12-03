@@ -5784,5 +5784,262 @@
         "confirm": true
       }
     ]
+  },
+  "scientific_reports": {
+    "submission_url": "https://submission.springernature.com/new-submission/41598/3",
+    "file_type_options": [
+      "Manuscript",
+      "Figure",
+      "Table",
+      "Supplementary material",
+      "Related file",
+      "Cover letter"
+    ],
+    "fields": [
+      {
+        "id": "article_type",
+        "label": "Article type",
+        "type": "choice",
+        "required": true,
+        "options": [
+          "Article",
+          "Withdrawn Registration",
+          "Registered Report"
+        ],
+        "default": "Article",
+        "autofill": "classify",
+        "help": "Paperpush fills the Snapp wizard for Article and Withdrawn Registration. Registered Report remains available for manuscript validation and uses the journal's separate submission route."
+      },
+      {
+        "id": "manuscript_file",
+        "label": "Manuscript file",
+        "type": "file",
+        "required": true,
+        "accept": [
+          ".docx",
+          ".pdf",
+          ".zip"
+        ],
+        "max_file_size_mb": 2000,
+        "autofill": "filemap",
+        "help": "Upload a Word document or a ZIP containing LaTeX sources. Snapp also offers PDF upload."
+      },
+      {
+        "id": "figure_files",
+        "label": "Figures",
+        "type": "filelist",
+        "autofill": "filemap",
+        "help": "Optional. One figure file per line, in manuscript order."
+      },
+      {
+        "id": "table_files",
+        "label": "Tables",
+        "type": "filelist",
+        "autofill": "filemap",
+        "help": "Optional. One table file per line, in manuscript order."
+      },
+      {
+        "id": "supplementary_files",
+        "label": "Supplementary material",
+        "type": "filelist",
+        "autofill": "filemap",
+        "help": "Optional. One file per line, for publication alongside the manuscript."
+      },
+      {
+        "id": "additional_files",
+        "label": "Related files",
+        "type": "filelist",
+        "autofill": "filemap",
+        "help": "Optional. One file per line. Related files may be shown to reviewers during assessment."
+      },
+      {
+        "id": "collection",
+        "label": "Collection",
+        "type": "text",
+        "section": "metadata",
+        "autofill": "never",
+        "help": "Optional. Use the exact name of a collection currently offered in the portal's Collection menu."
+      },
+      {
+        "id": "title",
+        "label": "Title",
+        "type": "text",
+        "required": true,
+        "autofill": "extract",
+        "help": "Must match the manuscript title."
+      },
+      {
+        "id": "abstract",
+        "label": "Abstract",
+        "type": "textarea",
+        "required": true,
+        "word_count": 200,
+        "autofill": "extract",
+        "help": "Must match the manuscript abstract."
+      },
+      {
+        "id": "cover_letter",
+        "label": "Cover letter",
+        "type": "file",
+        "required": true,
+        "accept": [
+          ".doc",
+          ".docx",
+          ".pdf"
+        ],
+        "autofill": "filemap"
+      },
+      {
+        "id": "authors",
+        "label": "Authors",
+        "type": "authorlist",
+        "required": true,
+        "fields": [
+          "name",
+          "email",
+          "affiliation?",
+          "orcid?",
+          "corresponding",
+          "city?",
+          "country?",
+          "department?",
+          "other_affiliation?",
+          "other_city?",
+          "other_country?",
+          "other_department?",
+          "also_corresponding?"
+        ],
+        "autofill": "extract",
+        "help": "One author per line, in manuscript order. Format: Name | email | affiliation | ORCID | corresponding(yes/no) | city | country | department | other affiliation | other city | other country | other department | other corresponding author (yes/no). Give the city and country for each affiliation when using Snapp. Exactly one author must be marked as the responsible corresponding author. ORCID is retained for validation; Snapp does not expose an ORCID field on this page."
+      },
+      {
+        "id": "author_contributions",
+        "label": "Author Contributions Statement",
+        "type": "textarea",
+        "required": true,
+        "autofill": "extract",
+        "help": "Use author initials and specify each author's contributions."
+      },
+      {
+        "id": "agree_apc",
+        "label": "By submitting my article I agree to pay the APC in full if my article is accepted for publication (unless it is covered by an institutional agreement or journal partner, or a full waiver has been granted).",
+        "type": "boolean",
+        "section": "attestations",
+        "required": true,
+        "confirm": true,
+        "autofill": "never"
+      },
+      {
+        "id": "competing_interests",
+        "label": "Do you have any competing financial and/or non-financial interests?",
+        "type": "boolean",
+        "required": true,
+        "autofill": "classify"
+      },
+      {
+        "id": "competing_interests_statement",
+        "label": "Specify your competing interests below",
+        "type": "textarea",
+        "required_if": "competing_interests",
+        "autofill": "extract"
+      },
+      {
+        "id": "dual_publication",
+        "label": "Have the results/data/figures in this manuscript been published or are they under consideration for publication elsewhere?",
+        "type": "boolean",
+        "required": true,
+        "autofill": "never"
+      },
+      {
+        "id": "dual_publication_statement",
+        "label": "Explanation of overlapping results, data or figures",
+        "type": "textarea",
+        "required_if": "dual_publication",
+        "autofill": "extract",
+        "help": "Identify the overlapping material or manuscripts and explain why this does not constitute dual publication."
+      },
+      {
+        "id": "author_consent",
+        "label": "I confirm the corresponding author has read the journal policies and submit this manuscript in accordance with those policies.",
+        "type": "boolean",
+        "required": true,
+        "confirm": true,
+        "autofill": "never"
+      },
+      {
+        "id": "third_party_material",
+        "label": "Does your manuscript contain any material from third parties?",
+        "type": "boolean",
+        "section": "declarations",
+        "required": true,
+        "autofill": "never",
+        "help": "The Yes option confirms that obtained permissions are available on request by the publisher."
+      },
+      {
+        "id": "data_used",
+        "label": "Have you used or generated research data in this study?",
+        "type": "boolean",
+        "section": "declarations",
+        "required": true,
+        "autofill": "classify"
+      },
+      {
+        "id": "data_availability_statement",
+        "label": "Data availability statement",
+        "type": "textarea",
+        "required_if": "data_used",
+        "autofill": "extract",
+        "help": "Must be consistent with the manuscript."
+      },
+      {
+        "id": "acknowledgements",
+        "label": "Acknowledgements (optional)",
+        "type": "textarea",
+        "autofill": "extract"
+      },
+      {
+        "id": "research_funding",
+        "label": "Is the research described in this manuscript supported by funding?",
+        "type": "boolean",
+        "required": true,
+        "autofill": "classify"
+      },
+      {
+        "id": "funding",
+        "label": "Funding sources",
+        "type": "textarea",
+        "required_if": "research_funding",
+        "fields": [
+          "funder_name",
+          "grant_id?",
+          "author_number?"
+        ],
+        "autofill": "extract",
+        "help": "One grant per line. Format: Funder name | Grant ID | author number (starting at 1). The grant ID is optional. Include the author number if a grant was received by someone other than the first author."
+      },
+      {
+        "id": "share_preprint",
+        "label": "Post this work as a preprint on Research Square",
+        "type": "boolean",
+        "section": "additional",
+        "autofill": "never",
+        "help": "Optional for Article. Yes confirms all authors agree to public posting under Research Square's terms."
+      },
+      {
+        "id": "agree_terms",
+        "label": "By submitting my article I agree with the publishing terms and conditions.",
+        "type": "boolean",
+        "required": true,
+        "confirm": true,
+        "autofill": "never"
+      },
+      {
+        "id": "keywords",
+        "label": "Keywords",
+        "type": "text",
+        "autofill": "extract",
+        "help": "Manuscript keywords for validation. The portal has no keyword input."
+      }
+    ]
   }
 }

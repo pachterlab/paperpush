@@ -1,7 +1,7 @@
 {
   "data_format": 2,
-  "commit": "2cc55635fe53daf965cfd97f76f979df68a14362",
-  "published_at": "2026-12-01T08:07:32-08:00",
+  "commit": "5efe87dd75052a4208bfec9ceb8210453e3cdbad",
+  "published_at": "2026-12-03T14:35:16-08:00",
   "files": {
     "_assets/aaai_2027_countries.txt": "1d4f026a58ba8487655950050e6083e901527f7bbd52d66e458fd4dbe8adcbb0",
     "_assets/aaai_2027_topics.txt": "5590bec01e7be137d7f5bd8bb07aeb155499de071d33bc356da88e1bb38baf9a",
@@ -23,7 +23,7 @@
     "_assets/science_translational_medicine_subjects.txt": "b13c4d61625c528587c85baf8b25cbe81501dd9d55f1ae92e3cf0333e5b29760",
     "manuscript_requirements.json": "d06f41c832962984551e039ea6ac1a197c6b5c116af62ef815ad89b67726a42c",
     "manuscript_requirements.schema.json": "2c00accfec38788c47bae621d848cd981f2bf7f909aa9846a2b2144a481db7b8",
-    "submission_forms.json": "f06b25472e3a03d24507c3c71c8748bb236ab853d3be6a254a2e7c04d89d6a70",
+    "submission_forms.json": "f1a355888feb3b97746e5951dc43c43ac756a8f40ced6571bb2b6eed1289c402",
     "submission_forms.schema.json": "91d37ada1bd4b796d02b179a05bcf3130520ad17d3c13ee082548a0d4b371488",
     "venues.json": "40c089de9916b62b7ef7b2ff4b3d2cd1ccb05e646ad1a42c37b3a42162c3d0e6",
     "venues.schema.json": "8f7acb97218fcd5031502c014cec5c96625c03310acbb798256739611ca3a5b6"
