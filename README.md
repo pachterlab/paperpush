@@ -252,7 +252,7 @@ See the YouTube tutorial [PaperPush Tutorial](https://youtu.be/ChCYoud0uBk)
 | [Science Robotics](https://www.science.org/journal/scirobotics) | `science_robotics` | ✅ | ✅ |
 | [Science Signaling](https://www.science.org/journal/signaling) | `science_signaling` | ✅ | ✅ |
 | [Science Translational Medicine](https://www.science.org/journal/stm) | `science_translational_medicine` | ✅ | ✅ |
-| [Scientific Reports](https://www.nature.com/srep) | `scientific_reports` | ✅ |  |
+| [Scientific Reports](https://www.nature.com/srep) | `scientific_reports` | ✅ | ✅ |
 | [TMLR](https://jmlr.org/tmlr/) | `tmlr` | ✅ |  |
 
 **Conferences**
@@ -428,6 +428,6 @@ vendors, incident response) is in [security/](security/README.md).
 
 ## License
 
-This project is licensed under the BSD-2 License - see the [LICENSE](LICENSE) file for details.
+PaperPush is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). The [BSD 2-Clause notice](NOTICE-BSD-2-Clause) preserves the terms for previously released code. Bundled fonts use the [SIL Open Font License 1.1](paperpush/web/static/fonts/).
 
 Developed by Joe Rich

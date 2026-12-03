@@ -107,6 +107,7 @@ PLATFORMS = {
     "combinatorica": "EditFlow",
     "plos_compbio": "Editorial Manager",
     "genome_biology": "Springer Nature Snapp",
+    "scientific_reports": "Springer Nature Snapp",
     "science": "AAAS Contributor Tracking System",
     "science_advances": "AAAS Contributor Tracking System",
     "science_immunology": "AAAS Contributor Tracking System",

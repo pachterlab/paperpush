@@ -114,6 +114,34 @@ def _nature_communications_manuscript(files, ext: str) -> Path:
     return target
 
 
+def _scientific_reports_manuscript(files, ext: str) -> Path:
+    from conftest import _build_docx
+
+    target = files.root / f"scientific_reports_manuscript{ext}"
+    _build_docx(
+        target,
+        [
+            "PAPERPUSH TEST - DO NOT REVIEW",
+            "Alex Example* and Jordan Example",
+            "Example University, Pasadena, United States",
+            "*Corresponding author: alex@example.com",
+            "Abstract",
+            "This fictional manuscript exercises the Scientific Reports submission wizard. It contains no original research.",
+            "Methods",
+            "The authors generated a small table of fictional results to exercise the submission wizard.",
+            "Data Availability",
+            "The generated observations are available in the supplementary material.",
+            "Author Contributions",
+            "A.E. generated the sample data. J.E. prepared the test document.",
+            "Competing Interests",
+            "The authors declare no competing interests.",
+            "Funding",
+            "This software test received no funding.",
+        ],
+    )
+    return target
+
+
 # The manuscript-bundle assets every venue points at are built from the shared
 # conftest.SampleFiles factory (the "master" builders). This maps a referenced
 # file's stem (its name without extension) to the factory call that writes it;
@@ -126,7 +154,11 @@ _ASSET_BUILDERS = {
     "manuscript": lambda f, ext: f.manuscript(ext, name="manuscript"),
     "nature_communications_manuscript": _nature_communications_manuscript,
     "nature_communications_cover_letter": lambda f, ext: f.cover_letter(ext, name="nature_communications_cover_letter", title="PAPERPUSH TEST - DO NOT REVIEW", authors=("Alex Example", "Jordan Example")),
+    "scientific_reports_manuscript": _scientific_reports_manuscript,
+    "scientific_reports_cover_letter": lambda f, ext: f.cover_letter(ext, name="scientific_reports_cover_letter", title="PAPERPUSH TEST - DO NOT REVIEW", authors=("Alex Example", "Jordan Example")),
     "supplement": lambda f, ext: f.supplement(ext, name="supplement"),
+    "table": lambda f, ext: f.document("table", ext, text="Table 1. Synthetic observations"),
+    "related": lambda f, ext: f.document("related", ext, text="PAPERPUSH TEST - DO NOT REVIEW"),
     "cover_letter": lambda f, ext: f.cover_letter(ext, name="cover_letter"),
     "declaration_of_interest": lambda f, ext: f.supplement(ext, name="declaration_of_interest"),
     "manuscript_tex_bundle": lambda f, ext: f.latex_bundle(name="manuscript_tex_bundle"),

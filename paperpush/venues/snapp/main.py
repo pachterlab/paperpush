@@ -527,14 +527,9 @@ def submit_snapp(values: dict, headless: bool = False, debug: bool = False, new_
 
     cfg = venue.variant
 
-    article_type = values.get("article_type", "").strip() or "research"
-    title = values.get("title", "")
-    abstract = values.get("abstract", "")
+    article_type = values.get("article_type", "").strip() or venue.default_article_type
+    venue.check_submission_values(values, article_type)
     manuscript_file = values.get("manuscript_file", "").strip()
-    cover_letter = values.get("cover_letter", "").strip()
-    # Springer Nature exposes a single non-manuscript upload slot, so figures and the
-    # supplementary file both upload there; the .sub keeps them separate for clarity.
-    supplementary_file = values.get("supplementary_file", "").strip()
     authors = _parse_authors(values.get("authors", ""), cfg)
     author_contributions = values.get("author_contributions", "")
 
@@ -573,34 +568,29 @@ def submit_snapp(values: dict, headless: bool = False, debug: bool = False, new_
 
         step("Files page")
         # Files page: article type, start the submission, then upload the files.
-        _try(lambda: page.get_by_label("Article type:").select_option(article_type), f"article type {article_type!r}")
-        _try(lambda: page.get_by_role("button", name="Start submission").click(), "start submission")
-        page.wait_for_timeout(1500)
-        if manuscript_file:
-            page.locator("#manuscript").set_input_files(manuscript_file)
-        if supplementary_file:
-            page.locator("#supplementary").set_input_files(supplementary_file)
+        venue.start_submission(page, article_type)
+        venue.upload_files(page, values)
         _click_next(page)
 
         step("Details page")
         # Details page: title, abstract, cover letter.
-        _enter_details(page, title, abstract, cover_letter)
+        venue.enter_details(page, values)
         _click_next(page)
 
         step("Authors page")
         # Authors page: affiliations, authors, corresponding author, contributions.
-        _enter_authors(page, authors, author_contributions, _load_allowed_countries(cfg.country_options_file))
+        venue.enter_authors(page, authors, author_contributions, _load_allowed_countries(cfg.country_options_file))
         _click_next(page)
 
         step("Declarations page")
         # Declarations page.
-        _enter_declarations(page, values)
+        venue.enter_declarations(page, values)
         _click_next(page)
 
         step("Review page")
         # Review page: answer the preprint-posting question, then stop before the
         # "request check" / final-submit control and leave the browser open.
-        _try(lambda: page.get_by_text("want to post our").first.click(), "preprint posting = No")
+        venue.enter_review(page, values)
 
         logger.info("Completed the recorded %s steps; leaving the browser " "open for review (the final submit is left to you)", cfg.name)
         hold_open()
@@ -632,6 +622,33 @@ class SnappVenue(Venue):
     #: The review page's "request check" control is the final-submit one (see
     #: submit_snapp: the run stops before it).
     final_submit_names: tuple[str, ...] = ("Request check",)
+    default_article_type = "research"
+
+    def check_submission_values(self, values: dict, article_type: str) -> None:
+        """Let a venue validate its options before opening a browser."""
+
+    @staticmethod
+    def start_submission(page, article_type: str) -> None:
+        _try(lambda: page.get_by_label("Article type:").select_option(article_type), f"article type {article_type!r}")
+        _try(lambda: page.get_by_role("button", name="Start submission").click(), "start submission")
+        page.wait_for_timeout(1500)
+
+    @staticmethod
+    def upload_files(page, values: dict) -> None:
+        for field, selector in (("manuscript_file", "#manuscript"), ("supplementary_file", "#supplementary")):
+            if path := values.get(field, "").strip():
+                page.locator(selector).set_input_files(path)
+
+    @staticmethod
+    def enter_details(page, values: dict) -> None:
+        _enter_details(page, values.get("title", ""), values.get("abstract", ""), values.get("cover_letter", "").strip())
+
+    enter_authors = staticmethod(_enter_authors)
+    enter_declarations = staticmethod(_enter_declarations)
+
+    @staticmethod
+    def enter_review(page, values: dict) -> None:
+        _try(lambda: page.get_by_text("want to post our").first.click(), "preprint posting = No")
 
     # portal_url and display_name are inherited (base returns the venue's
     # submission_url == variant.portal_url, and .name).

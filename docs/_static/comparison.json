@@ -7,7 +7,7 @@
     ],
     "open_source": [
       "yes",
-      "BSD-2"
+      "GPL-3.0-only"
     ],
     "privacy": [
       "yes",
@@ -27,7 +27,7 @@
     ],
     "portal_filling": [
       "yes",
-      "31 venues"
+      "32 venues"
     ],
     "respond_reviewers": [
       "yes",
@@ -88,7 +88,7 @@
     ],
     "portal_db": [
       "yes",
-      "31 venues, open JSON"
+      "32 venues, open JSON"
     ],
     "metadata_file": [
       "yes",

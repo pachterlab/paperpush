@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "A Python library for automating the submission of manuscripts to academic venues."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "BSD-2-Clause"
+license = "GPL-3.0-only AND OFL-1.1-RFN"
+license-files = ["LICENSE", "NOTICE-BSD-2-Clause", "paperpush/web/static/fonts/OFL-*.txt"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",

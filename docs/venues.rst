@@ -556,7 +556,7 @@ find venues that fit your manuscript's topic.
      - Journal
      - https://www.nature.com/srep
      - ✅
-     -
+     - ✅
    * - ``tmlr``
      - TMLR
      - machine learning

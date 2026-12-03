@@ -1,0 +1,162 @@
+# paperpush submission file for scientific_reports  -*- mode: yaml -*-
+# Scientific Reports
+#
+# Edit the values below, then:
+#   - to validate against venue guidelines: `paperpush validate scientific_reports.sub.txt`
+#   - to fill out submission portal: `paperpush submit scientific_reports.sub.txt`
+# Lines starting with '#' are comments and are ignored.
+#
+# To fill this in through a form instead, open it in the paperpush web page:
+#   - run:  paperpush web scientific_reports.sub.txt   (use this file's path)
+#   - or visit https://paperpush.onrender.com and drag this file onto the page
+#
+# To fill this out with AI from your manuscript files:
+#   - run this prompt in an AI agent (e.g. Claude Code):  /paperpush-autofill scientific_reports.sub.txt
+#   - or run:  paperpush autofill --engine api -p MANUSCRIPT_DIR scientific_reports.sub.txt
+
+@venue: scientific_reports
+# submission guide: https://www.nature.com/srep/author-instructions/submission-guidelines
+
+# ----------------------------------------------------------------------
+# Manuscript type
+# ----------------------------------------------------------------------
+
+# Article type (choice, REQUIRED)
+#   Paperpush fills the Snapp wizard for Article and Withdrawn Registration. Registered Report remains available for manuscript validation and uses the journal's separate submission route.
+#   options: Article | Withdrawn Registration | Registered Report
+article_type: Withdrawn Registration
+
+# ----------------------------------------------------------------------
+# Files
+# ----------------------------------------------------------------------
+
+# Manuscript file (file, REQUIRED)
+#   Upload a Word document or a ZIP containing LaTeX sources. Snapp also offers PDF upload.
+#   each file at most 2000 MB
+manuscript_file: tests/manuscript_files/scientific_reports/scientific_reports_manuscript.docx
+
+# Figures (filelist, optional)
+#   Optional. One figure file per line, in manuscript order.
+figure_files: |
+  tests/manuscript_files/scientific_reports/figures/figure1.png
+
+# Tables (filelist, optional)
+#   Optional. One table file per line, in manuscript order.
+table_files: |
+  tests/manuscript_files/scientific_reports/table.pdf
+
+# Supplementary material (filelist, optional)
+#   Optional. One file per line, for publication alongside the manuscript.
+supplementary_files: |
+  tests/manuscript_files/scientific_reports/supplement.pdf
+
+# Cover letter (file, REQUIRED)
+cover_letter: tests/manuscript_files/scientific_reports/scientific_reports_cover_letter.pdf
+
+# Related files (filelist, optional)
+#   Optional. One file per line. Related files may be shown to reviewers during assessment.
+additional_files: |
+  tests/manuscript_files/scientific_reports/related.pdf
+
+# ----------------------------------------------------------------------
+# Manuscript details
+# ----------------------------------------------------------------------
+
+# Title (text, REQUIRED)
+#   Must match the manuscript title.
+title: PAPERPUSH TEST - DO NOT REVIEW
+
+# Abstract (textarea, REQUIRED)
+#   Must match the manuscript abstract.
+#   at most 200 words
+abstract: |
+  This fictional manuscript exercises the Scientific Reports submission wizard. It contains no original research.
+
+# Keywords (text, optional)
+#   Manuscript keywords for validation. The portal has no keyword input.
+keywords: 
+
+# Collection (text, optional)
+#   Optional. Use the exact name of a collection currently offered in the portal's Collection menu.
+collection: 
+
+# ----------------------------------------------------------------------
+# Authors
+# ----------------------------------------------------------------------
+
+# Authors (authorlist, REQUIRED)
+#   One author per line, in manuscript order. Format: Name | email | affiliation | ORCID | corresponding(yes/no) | city | country | department | other affiliation | other city | other country | other department | other corresponding author (yes/no). Give the city and country for each affiliation when using Snapp. Exactly one author must be marked as the responsible corresponding author. ORCID is retained for validation; Snapp does not expose an ORCID field on this page.
+authors: |
+  Alex Example | alex@example.com | Example University | | yes | Pasadena | United States
+  Jordan Example | jordan@example.com | Example University | | no | Pasadena | United States
+
+# ----------------------------------------------------------------------
+# Declarations
+# ----------------------------------------------------------------------
+
+# Is the research described in this manuscript supported by funding? (boolean, REQUIRED)
+research_funding: no
+
+# Funding sources (textarea, optional)
+#   One grant per line. Format: Funder name | Grant ID | author number (starting at 1). The grant ID is optional. Include the author number if a grant was received by someone other than the first author.
+funding: |
+  
+
+# Do you have any competing financial and/or non-financial interests? (boolean, REQUIRED)
+competing_interests: no
+
+# Specify your competing interests below (textarea, optional)
+competing_interests_statement: |
+  
+
+# Author Contributions Statement (textarea, REQUIRED)
+#   Use author initials and specify each author's contributions.
+author_contributions: |
+  A.E. generated the sample data. J.E. prepared the test document.
+
+# Acknowledgements (optional) (textarea, optional)
+acknowledgements: |
+  
+
+# Have the results/data/figures in this manuscript been published or are they under consideration for publication elsewhere? (boolean, REQUIRED)
+dual_publication: no
+
+# Explanation of overlapping results, data or figures (textarea, optional)
+#   Identify the overlapping material or manuscripts and explain why this does not constitute dual publication.
+dual_publication_statement: |
+  
+
+# Does your manuscript contain any material from third parties? (boolean, REQUIRED)
+#   The Yes option confirms that obtained permissions are available on request by the publisher.
+third_party_material: no
+
+# Have you used or generated research data in this study? (boolean, REQUIRED)
+data_used: yes
+
+# Data availability statement (textarea, optional)
+#   Must be consistent with the manuscript.
+data_availability_statement: |
+  The generated observations are available in the supplementary material.
+
+# ----------------------------------------------------------------------
+# Additional information
+# ----------------------------------------------------------------------
+
+# Post this work as a preprint on Research Square (boolean, optional)
+#   Optional for Article. Yes confirms all authors agree to public posting under Research Square's terms.
+share_preprint: 
+
+# ----------------------------------------------------------------------
+# Attestations
+# ----------------------------------------------------------------------
+
+# I confirm the corresponding author has read the journal policies and submit this manuscript in accordance with those policies. (boolean, REQUIRED; must be yes to submit)
+author_consent: yes
+
+# By submitting my article I agree with the publishing terms and conditions. (boolean, REQUIRED; must be yes to submit)
+agree_terms: yes
+
+# By submitting my article I agree to pay the APC in full if my article is accepted for publication (unless it is covered by an institutional agreement or journal partner, or a full waiver has been granted). (boolean, REQUIRED; must be yes to submit)
+agree_apc: yes
+
+# vim: set filetype=yaml :

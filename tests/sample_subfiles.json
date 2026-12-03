@@ -747,6 +747,57 @@
       "open_access": "no"
     }
   },
+  "scientific_reports.sub.txt": {
+    "venue": "scientific_reports",
+    "fields": {
+      "article_type": "Article",
+      "manuscript_file": "tests/manuscript_files/scientific_reports/scientific_reports_manuscript.docx",
+      "figure_files": "tests/manuscript_files/scientific_reports/figures/figure1.png",
+      "table_files": "tests/manuscript_files/scientific_reports/table.pdf",
+      "supplementary_files": "tests/manuscript_files/scientific_reports/supplement.pdf",
+      "additional_files": "tests/manuscript_files/scientific_reports/related.pdf",
+      "title": "PAPERPUSH TEST - DO NOT REVIEW",
+      "abstract": "This fictional manuscript exercises the Scientific Reports submission wizard. It contains no original research.",
+      "cover_letter": "tests/manuscript_files/scientific_reports/scientific_reports_cover_letter.pdf",
+      "authors": "Alex Example | alex@example.com | Example University | | yes | Pasadena | United States\nJordan Example | jordan@example.com | Example University | | no | Pasadena | United States",
+      "author_contributions": "A.E. generated the sample data. J.E. prepared the test document.",
+      "agree_apc": "yes",
+      "competing_interests": "no",
+      "dual_publication": "no",
+      "author_consent": "yes",
+      "third_party_material": "no",
+      "data_used": "yes",
+      "data_availability_statement": "The generated observations are available in the supplementary material.",
+      "research_funding": "no",
+      "share_preprint": "no",
+      "agree_terms": "yes"
+    }
+  },
+  "scientific_reports_withdrawn_registration.sub.txt": {
+    "venue": "scientific_reports",
+    "fields": {
+      "article_type": "Withdrawn Registration",
+      "manuscript_file": "tests/manuscript_files/scientific_reports/scientific_reports_manuscript.docx",
+      "figure_files": "tests/manuscript_files/scientific_reports/figures/figure1.png",
+      "table_files": "tests/manuscript_files/scientific_reports/table.pdf",
+      "supplementary_files": "tests/manuscript_files/scientific_reports/supplement.pdf",
+      "additional_files": "tests/manuscript_files/scientific_reports/related.pdf",
+      "title": "PAPERPUSH TEST - DO NOT REVIEW",
+      "abstract": "This fictional manuscript exercises the Scientific Reports submission wizard. It contains no original research.",
+      "cover_letter": "tests/manuscript_files/scientific_reports/scientific_reports_cover_letter.pdf",
+      "authors": "Alex Example | alex@example.com | Example University | | yes | Pasadena | United States\nJordan Example | jordan@example.com | Example University | | no | Pasadena | United States",
+      "author_contributions": "A.E. generated the sample data. J.E. prepared the test document.",
+      "agree_apc": "yes",
+      "competing_interests": "no",
+      "dual_publication": "no",
+      "author_consent": "yes",
+      "third_party_material": "no",
+      "data_used": "yes",
+      "data_availability_statement": "The generated observations are available in the supplementary material.",
+      "research_funding": "no",
+      "agree_terms": "yes"
+    }
+  },
   "genome_biology.sub.txt": {
     "venue": "genome_biology",
     "fields": {

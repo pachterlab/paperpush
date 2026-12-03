@@ -8,7 +8,7 @@
   },
   "homepage": "https://paperpush.readthedocs.io",
   "repository": "https://github.com/pachterlab/paperpush",
-  "license": "BSD-2-Clause",
+  "license": "GPL-3.0-only",
   "keywords": ["manuscript", "journal", "submission", "preprint", "academic"],
   "skills": "./skills/"
 }

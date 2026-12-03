@@ -143,7 +143,7 @@ def paperpush_column() -> dict:
     return {
         "name": "PaperPush",
         "price": (YES, "Free"),
-        "open_source": (YES, "BSD-2"),
+        "open_source": (YES, "GPL-3.0-only"),
         "privacy": (YES, "Runs locally; nothing stored"),
         "venue_picking": (YES, "Yes"),
         "file_validation": (YES, "Yes"),
