@@ -120,7 +120,7 @@ What ``format`` does not do
 ---------------------------
 
 These are listed in ``CHANGES.md`` when the venue has rules for them:
-converting the reference style (``validate`` and the ``reference-checking``
+converting the reference style (``validate`` and the ``paperpush-fix``
 skill), moving figures, reordering sections, splitting out a title page, and
 anonymizing. PDFs and legacy ``.doc`` files cannot be reformatted; Markdown is
 converted with `pandoc <https://pandoc.org>`_ when it is installed.

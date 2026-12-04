@@ -295,7 +295,7 @@ def _not_handled(reqs: ManuscriptRequirements) -> list[str]:
     """The venue's rules ``format`` does not apply, so the author knows what is left."""
     out = []
     if reqs.references.style:
-        out.append(f"reference style ({reqs.references.style}): not converted; check with 'paperpush validate' and the /reference-checking skill")
+        out.append(f"reference style ({reqs.references.style}): not converted; check with 'paperpush validate' and the /paperpush-fix skill")
     if reqs.manuscript.figures_placement or reqs.figures.placement:
         out.append(f"figure placement ({reqs.manuscript.figures_placement or reqs.figures.placement}): figures were not moved")
     if reqs.sections.order:
