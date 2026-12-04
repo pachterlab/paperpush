@@ -329,6 +329,82 @@ def test_unbuildable_tex_has_no_page_count(tmp_path, monkeypatch):
     assert m.total_pages(tex) is None
 
 
+# --- TeX engine ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("source", "engine"),
+    [
+        ("\\documentclass{article}\n\\begin{document}x\\end{document}\n", "pdflatex"),
+        ("\\documentclass{article}\n\\usepackage{unicode-math}\n\\begin{document}x\\end{document}\n", "lualatex"),
+        ("\\documentclass{article}\n\\usepackage[no-math]{fontspec}\n\\begin{document}x\\end{document}\n", "lualatex"),
+        ("\\documentclass{article}\n\\usepackage{amsmath,lualineno}\n\\begin{document}x\\end{document}\n", "lualatex"),
+        ("\\DocumentMetadata{tagging=on}\n\\documentclass{article}\n\\begin{document}x\\end{document}\n", "pdflatex"),
+        ("% !TEX program = xelatex\n\\documentclass{article}\n\\usepackage{fontspec}\n\\begin{document}x\\end{document}\n", "xelatex"),
+        ("%!TEX TS-program = LuaLaTeX\n\\documentclass{article}\n\\begin{document}x\\end{document}\n", "lualatex"),
+        ("\\documentclass{article}\n% \\usepackage{fontspec}\n\\begin{document}x\\end{document}\n", "pdflatex"),
+        ("\\documentclass{article}\n\\begin{document}\\verb|\\usepackage{fontspec}|\\end{document}\n", "pdflatex"),
+    ],
+)
+def test_tex_engine_follows_the_source(tmp_path, source, engine):
+    tex = tmp_path / "main.tex"
+    tex.write_text(source, encoding="utf-8")
+    assert m.tex_engine(tex) == engine
+
+
+def _record_runs(monkeypatch, available):
+    calls = []
+    monkeypatch.setattr(m.shutil, "which", lambda tool: f"/usr/bin/{tool}" if tool in available else None)
+    monkeypatch.setattr(m, "_run", lambda cmd, cwd, env, timeout: calls.append(cmd) or True)
+    return calls
+
+
+def test_latexmk_runs_the_engine_the_document_needs(tmp_path, monkeypatch):
+    calls = _record_runs(monkeypatch, {"latexmk"})
+    tex = tmp_path / "main.tex"
+    tex.write_text("\\documentclass{article}\n\\usepackage{unicode-math}\n\\begin{document}x\\end{document}\n", encoding="utf-8")
+    m._compile(tex, tmp_path / "out")
+    assert calls[0][:2] == ["latexmk", "-lualatex"]
+    tex.write_text("\\documentclass{article}\n\\begin{document}x\\end{document}\n", encoding="utf-8")
+    calls.clear()
+    m._compile(tex, tmp_path / "out")
+    assert calls[0][:2] == ["latexmk", "-pdf"]
+
+
+def test_latexmkrc_that_sets_pdf_mode_chooses_the_engine(tmp_path, monkeypatch):
+    # latexmk applies command-line options after its rc files, so -pdf would undo
+    # a project's $pdf_mode = 4 (LuaLaTeX); such a file is left to decide.
+    calls = _record_runs(monkeypatch, {"latexmk"})
+    tex = tmp_path / "main.tex"
+    tex.write_text("\\documentclass{article}\n\\begin{document}x\\end{document}\n", encoding="utf-8")
+    (tmp_path / "latexmkrc").write_text("# use LuaLaTeX\n$pdf_mode = 4;\n", encoding="utf-8")
+    m._compile(tex, tmp_path / "out")
+    assert not any(flag in calls[0] for flag in ("-pdf", "-lualatex", "-xelatex"))
+    (tmp_path / "latexmkrc").write_text("# $pdf_mode = 4;\n$bibtex_use = 2;\n", encoding="utf-8")
+    calls.clear()
+    m._compile(tex, tmp_path / "out")
+    assert "-pdf" in calls[0]
+
+
+def test_without_latexmk_the_engine_runs_with_biber(tmp_path, monkeypatch):
+    calls = _record_runs(monkeypatch, {"pdflatex", "lualatex", "biber", "bibtex"})
+    tex = tmp_path / "main.tex"
+    tex.write_text("\\documentclass{article}\n\\usepackage{unicode-math}\n\\begin{document}x\\end{document}\n", encoding="utf-8")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "main.bcf").write_text("", encoding="utf-8")
+    m._compile(tex, out)
+    assert [c[0] for c in calls] == ["lualatex", "biber", "lualatex", "lualatex"]
+
+
+def test_without_latexmk_a_missing_engine_falls_back(tmp_path, monkeypatch):
+    calls = _record_runs(monkeypatch, {"pdflatex"})
+    tex = tmp_path / "main.tex"
+    tex.write_text("\\documentclass{article}\n\\usepackage{fontspec}\n\\begin{document}x\\end{document}\n", encoding="utf-8")
+    m._compile(tex, tmp_path)
+    assert calls and all(c[0] == "pdflatex" for c in calls)
+
+
 # --- DOCX ------------------------------------------------------------------
 
 

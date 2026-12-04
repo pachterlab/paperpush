@@ -106,3 +106,15 @@ def test_target_dirs(tmp_path):
 def test_unknown_skill_is_an_error(tmp_path, capsys):
     assert main(["install-skills", "nope", "--dest", str(tmp_path)]) == 2
     assert "unknown skill" in capsys.readouterr().err
+
+
+def test_install_into_a_read_only_folder_names_the_way_out(tmp_path, capsys, monkeypatch):
+    # A managed or read-only skills folder (a container's mount, a locked-down
+    # ~/.claude) gets a message naming --project/--dest, not a traceback.
+    def refuse(self, *args, **kwargs):
+        raise OSError(30, "Read-only file system", str(self))
+
+    monkeypatch.setattr(Path, "mkdir", refuse)
+    assert main(["install-skills", "--dest", str(tmp_path / "ro")]) == 1
+    err = capsys.readouterr().err
+    assert "Read-only file system" in err and "--project" in err and "--dest" in err

@@ -791,7 +791,11 @@ paperpush measures the uploaded file itself:
   directly.
 - **LaTeX** (a ``.tex`` file, or a ``.zip`` source bundle): the source is
   compiled into a scratch directory with ``latexmk``, falling back to
-  ``pdflatex``, and the resulting PDF's pages are counted. Your source
+  the bare engine, and the resulting PDF's pages are counted. The engine
+  follows the source: a ``% !TEX program = lualatex`` (or ``xelatex``)
+  comment decides; otherwise ``fontspec``, ``unicode-math`` or Lua code
+  selects LuaLaTeX, and anything else pdfLaTeX. A ``latexmkrc`` beside the
+  main file that sets ``$pdf_mode`` is left to choose. Your source
   directory is never written to.
 - **Word** (``.docx``): words are counted from the document text. The page
   count comes from the page total Word saved in the file, if there is one.

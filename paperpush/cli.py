@@ -457,7 +457,11 @@ def _cmd_install_skills(args: argparse.Namespace) -> int:
             print(f"No paperpush skills to remove in {directory}.")
         return 0
 
-    results = skills_mod.install(chosen, directory, overwrite=args.overwrite)
+    try:
+        results = skills_mod.install(chosen, directory, overwrite=args.overwrite)
+    except skills_mod.SkillsDirError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     for skill, outcome in results:
         if outcome == "skipped":
             print(f"skipped {skill.name}: {directory / skill.name} already exists and was not installed by this command (--overwrite replaces it)")

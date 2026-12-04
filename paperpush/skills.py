@@ -12,6 +12,7 @@ by name.
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
@@ -100,6 +101,16 @@ def target_dir(agent: str = "claude", *, project: str | os.PathLike | None = Non
     return AGENT_DIRS[agent].expanduser()
 
 
+class SkillsDirError(OSError):
+    """The skills directory cannot be written (read-only or managed folder, no permission)."""
+
+    def __init__(self, directory: Path, cause: OSError):
+        self.directory = directory
+        self.cause = cause
+        reason = cause.strerror or str(cause)
+        super().__init__(f"cannot write to {directory}: {reason}. Install into a folder you can write instead: " "--project DIR (puts the skills in DIR/.claude/skills, or the agent's project folder) " "or --dest DIR (any folder), then have the agent read the SKILL.md files there.")
+
+
 def install(skills: list[Skill], directory: Path, *, overwrite: bool = False) -> list[tuple[Skill, str]]:
     """Copy each skill into ``directory/<name>/``. Returns (skill, outcome) pairs.
 
@@ -107,6 +118,19 @@ def install(skills: list[Skill], directory: Path, *, overwrite: bool = False) ->
     skill is skipped when its directory exists and was not put there by this
     command (no marker), unless ``overwrite`` is set.
     """
+    try:
+        return _install(skills, directory, overwrite=overwrite)
+    except SkillsDirError:
+        raise
+    except PermissionError as exc:
+        raise SkillsDirError(directory, exc) from exc
+    except OSError as exc:
+        if exc.errno in (errno.EROFS, errno.EACCES, errno.EPERM):
+            raise SkillsDirError(directory, exc) from exc
+        raise
+
+
+def _install(skills: list[Skill], directory: Path, *, overwrite: bool) -> list[tuple[Skill, str]]:
     results = []
     for skill in skills:
         dest = directory / skill.name

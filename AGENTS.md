@@ -390,7 +390,9 @@ the first `.sub` file, and may be repeated.)
 against the venue's author guidelines -- word/page limits for the selected
 article type, required sections and statements, title-page items, figure
 resolution and dimensions, reference count, file formats and sizes. A LaTeX
-manuscript is compiled with `latexmk`/`pdflatex` when a toolchain is installed,
+manuscript is compiled with `latexmk` (or the bare engine) when a toolchain is installed, using the engine
+the source needs (a `% !TEX program =` comment, else LuaLaTeX for `fontspec`/`unicode-math`, else pdfLaTeX;
+a `latexmkrc` beside it that sets `$pdf_mode` decides instead),
 both for its page count and to report whether it compiles (`details.latex_compiles`). To see the rules before you fill anything, run
 `paperpush requirements <venue>` (or read `manuscript_requirements` in the
 MCP `describe_venue` result), and pick the article type in `values.json`

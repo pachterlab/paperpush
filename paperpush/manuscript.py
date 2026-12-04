@@ -958,11 +958,58 @@ def _main_tex(tex_files: list[Path]) -> Path | None:
 
 
 def tex_toolchain() -> str | None:
-    """Name of the available TeX build tool (``latexmk`` or ``pdflatex``), or None."""
-    for tool in ("latexmk", "pdflatex"):
+    """Name of the available TeX build tool (``latexmk``, else an engine binary), or None."""
+    for tool in ("latexmk", "pdflatex", "lualatex", "xelatex"):
         if shutil.which(tool):
             return tool
     return None
+
+
+# A TeX "magic comment" naming the engine, as TeXShop, TeXworks, VS Code and Overleaf read it:
+# ``% !TEX program = lualatex`` or ``%!TEX TS-program = xelatex``.
+_TEX_PROGRAM_COMMENT = re.compile(r"^\s*%\s*!\s*TEX\s+(?:TS-)?program\s*=\s*(\w+)", re.IGNORECASE | re.MULTILINE)
+# Source that pdfLaTeX cannot compile and LuaLaTeX can: the OpenType font and math packages, and
+# Lua code. (``\DocumentMetadata`` alone is not a sign: pdfLaTeX tags too.)
+_NEEDS_LUATEX = re.compile(r"\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(?:fontspec|unicode-math|luacode|luatextra|luaotfload|lualatex-math|lualineno)\b[^}]*\}|\\directlua\b")
+_ENGINES = ("pdflatex", "lualatex", "xelatex")
+
+
+def tex_engine(main: Path) -> str:
+    """The TeX engine ``main`` needs: ``pdflatex``, ``lualatex`` or ``xelatex``.
+
+    A magic comment (``% !TEX program = ...``) in the first lines decides.
+    Otherwise source that pdfLaTeX cannot compile -- ``fontspec``,
+    ``unicode-math``, Lua code -- selects LuaLaTeX, which runs
+    everything XeLaTeX does for these packages; anything else stays pdfLaTeX.
+    """
+    try:
+        raw = main.read_text("utf-8", "replace")
+    except OSError:
+        return "pdflatex"
+    head = "\n".join(raw.splitlines()[:20])
+    match = _TEX_PROGRAM_COMMENT.search(head)
+    if match and match.group(1).lower() in _ENGINES:
+        return match.group(1).lower()
+    preamble = _strip_tex_comments(raw).split("\\begin{document}", 1)[0]
+    return "lualatex" if _NEEDS_LUATEX.search(preamble) else "pdflatex"
+
+
+def _latexmkrc_sets_engine(srcdir: Path) -> bool:
+    """Whether a ``latexmkrc`` or ``.latexmkrc`` in ``srcdir`` chooses the PDF engine itself.
+
+    latexmk applies command-line options after its rc files, so passing ``-pdf``
+    would override the ``$pdf_mode`` a project set there; such a file is left to
+    decide.
+    """
+    for name in ("latexmkrc", ".latexmkrc"):
+        try:
+            text = (srcdir / name).read_text("utf-8", "replace")
+        except OSError:
+            continue
+        code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+        if re.search(r"\$pdf_mode\s*=\s*[1-5]\b", code):
+            return True
+    return False
 
 
 def _run(cmd: list[str], cwd: Path, env: dict[str, str], timeout: float) -> bool:
@@ -980,11 +1027,13 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str], timeout: float) -> bool
 def _compile(main: Path, outdir: Path) -> Path | None:
     """Compile ``main`` into ``outdir`` and return the PDF path, or None.
 
-    Prefers ``latexmk`` (which reruns pdflatex/bibtex/biber as needed); falls
-    back to pdflatex twice around a bibtex pass when only pdflatex is present.
-    Neither stops at the first LaTeX error, and a non-zero exit still yields the
-    PDF when one was produced -- a stray error does not change the page count
-    enough to matter, and a partial render beats no measurement at all.
+    Uses the engine the document needs (see :func:`tex_engine`). Prefers
+    ``latexmk`` (which reruns the engine and bibtex/biber as needed) and leaves
+    the engine to a ``latexmkrc`` beside ``main`` that sets ``$pdf_mode``; falls
+    back to the engine twice around a bibtex or biber pass when latexmk is
+    missing. Neither stops at the first LaTeX error, and a non-zero exit still
+    yields the PDF when one was produced -- a stray error does not change the
+    page count enough to matter, and a partial render beats no measurement at all.
     """
     env = dict(os.environ)
     # Let \input/\include and \bibliography find the source tree from the
@@ -994,18 +1043,25 @@ def _compile(main: Path, outdir: Path) -> Path | None:
         env[var] = src + os.pathsep + env.get(var, "") + os.pathsep
     env.setdefault("max_print_line", "1000")
     pdf = outdir / (main.stem + ".pdf")
-    tool = tex_toolchain()
-    if tool == "latexmk":
-        _run(["latexmk", "-pdf", "-interaction=nonstopmode", "-f", f"-outdir={outdir}", main.name], main.parent, env, BUILD_TIMEOUT_S)
-    elif tool == "pdflatex":
-        pdflatex = ["pdflatex", "-interaction=nonstopmode", f"-output-directory={outdir}", main.name]
-        _run(pdflatex, main.parent, env, BUILD_TIMEOUT_S / 3)
-        if shutil.which("bibtex") and (outdir / (main.stem + ".aux")).exists():
-            _run(["bibtex", main.stem], outdir, env, 60)
-        _run(pdflatex, main.parent, env, BUILD_TIMEOUT_S / 3)
-        _run(pdflatex, main.parent, env, BUILD_TIMEOUT_S / 3)
+    engine = tex_engine(main)
+    if shutil.which("latexmk"):
+        mode = [] if _latexmkrc_sets_engine(main.parent) else [{"pdflatex": "-pdf", "lualatex": "-lualatex", "xelatex": "-xelatex"}[engine]]
+        _run(["latexmk", *mode, "-interaction=nonstopmode", "-f", f"-outdir={outdir}", main.name], main.parent, env, BUILD_TIMEOUT_S)
     else:
-        return None
+        binary = engine if shutil.which(engine) else next((e for e in _ENGINES if shutil.which(e)), None)
+        if binary is None:
+            return None
+        if binary != engine:
+            logger.info("%s needs %s, which is not installed; trying %s", main.name, engine, binary)
+        run_engine = [binary, "-interaction=nonstopmode", f"-output-directory={outdir}", main.name]
+        _run(run_engine, main.parent, env, BUILD_TIMEOUT_S / 3)
+        if (outdir / (main.stem + ".bcf")).exists():
+            if shutil.which("biber"):
+                _run(["biber", f"--input-directory={outdir}", f"--output-directory={outdir}", main.stem], main.parent, env, 120)
+        elif shutil.which("bibtex") and (outdir / (main.stem + ".aux")).exists():
+            _run(["bibtex", main.stem], outdir, env, 60)
+        _run(run_engine, main.parent, env, BUILD_TIMEOUT_S / 3)
+        _run(run_engine, main.parent, env, BUILD_TIMEOUT_S / 3)
     return pdf if pdf.is_file() and pdf.stat().st_size > 0 else None
 
 

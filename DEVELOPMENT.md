@@ -420,7 +420,10 @@ thing (`accept`, `max_file_size_mb`, `max_words`, `word_count`, `max_count`,
 `submission_forms.json`.
 
 Page limits on a `.tex` manuscript need a rendered PDF: `paperpush.manuscript.build_pdf`
-compiles it with `latexmk` (or `pdflatex` + `bibtex`) into a scratch directory,
+compiles it with `latexmk` (or the engine + `bibtex`/`biber`) into a scratch directory,
+using the engine `paperpush.manuscript.tex_engine` picks from the source (a `% !TEX program =`
+comment; LuaLaTeX for `fontspec`, `unicode-math` or Lua code; pdfLaTeX otherwise) unless a
+`latexmkrc` beside the main file sets `$pdf_mode`,
 never writing next to the source, and caches the build for the process. With
 no TeX toolchain the limit is reported as unchecked. Tests that need a
 toolchain are skipped when none is installed.
@@ -428,8 +431,8 @@ toolchain are skipped when none is installed.
 `details.latex_compiles` reports that same build (`paperpush.manuscript.tex_build`):
 an error when LaTeX errors leave no PDF, a warning when they leave a partial
 one, and unchecked when the failure may come from the local setup (a package
-missing from the TeX installation, or a manuscript needing XeLaTeX, LuaLaTeX, or
-shell escape, since the build uses pdfLaTeX without it).
+missing from the TeX installation, a manuscript needing an engine its source
+does not reveal, or shell escape, which the build does not enable).
 
 `manuscript.initial_submission_any_format` is set only when the guidelines let
 the initial submission be in any format (formatting rules apply from revision

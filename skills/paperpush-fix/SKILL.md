@@ -340,7 +340,8 @@ leave the issue in tier 3.
 ## Step 5: rebuild what the `.sub` points at
 
 If the `.sub` names a PDF built from a `.tex` you edited, rebuild it in the
-source's directory (`latexmk -pdf <main>.tex`, or the build command in the
+source's directory (`latexmk -pdf <main>.tex`, `latexmk -lualatex` for a source that loads
+`fontspec` or `unicode-math`, or the build command in the
 project's `Makefile`/`latexmkrc`). Then check that the PDF the `.sub` names
 is the one you just built. A failed build means an edit broke something:
 undo that edit (from the backup, or by reversing it) and move the issue to
